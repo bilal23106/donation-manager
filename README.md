@@ -90,7 +90,7 @@ Copy the backups off the server regularly (another cloud drive or your own compu
 
 ## 5. Security notes
 
-* Passwords are hashed (bcrypt); login attempts are rate-limited; sessions are HTTP-only cookies; a disabled user is signed out at once.
+* Passwords are hashed (bcrypt); login attempts are rate-limited; sessions are HTTP-only cookies; a disabled user is signed out at once; signing out ends that session on the server.
 * Representatives see only their own entries. Only the admin can cancel entries, see all donors, export, or change settings.
 * Entries are never deleted, only cancelled with a reason. The `audit` table records logins, cancellations, handovers and settings changes (admin API: `/api/audit`).
 * Receipt links in WhatsApp contain a secret signature, so only the donor who gets the link can open that receipt.

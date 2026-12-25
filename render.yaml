@@ -12,3 +12,10 @@ services:
       - { key: TZ, value: Asia/Kolkata }
       - { key: APP_SECRET, generateValue: true }
       - { key: BASE_URL, sync: false }
+      # Email for collectors' passwords. Render asks for the "sync: false" values; never write them in this file.
+      - { key: SMTP_HOST, sync: false }
+      - { key: SMTP_PORT, value: "587" }
+      - { key: SMTP_SECURE, value: "false" }
+      - { key: SMTP_USER, sync: false }
+      - { key: SMTP_PASS, sync: false }
+      - { key: SMTP_FROM, sync: false }

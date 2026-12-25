@@ -14,7 +14,7 @@ tpl:'WhatsApp thank-you text',save:'Save',saved:'Saved',cancelled:'CANCELLED',by
 mine:'My collection',cashNote:'Cash collected means entries paid in cash. Record each time a representative hands cash to the office.',exportT:'Download to Excel',myPass:'Change my password',oldPass:'Current password',
 autoSend:'Send automatically to all',autoNote:'Uses your approved WhatsApp template. Only donors who agreed will receive it.',offline:'Saved on this phone. It will upload when you are online.',pendingUp:'waiting to upload',
 waAuto:'Receipt and thank-you sent to the donor on WhatsApp',waDelivered:'Delivered to the donor’s WhatsApp',waRead:'Donor has read it',waTest:'Send a test message',waTestHint:'Mobile number to test with',waWebhook:'Delivery tracking (optional)',waFail:'Automatic WhatsApp failed',resend:'Try again',waQueued:'Sending thank-you…',
-offlineStart:'No internet connection. Open the app again when you are online.',offlineMode:'Offline. Donations you record are saved on this phone and sent when you are back online.',
+offlineStart:'No internet connection. Open the app again when you are online.',loadMore:'Show older donations',offlineMode:'Offline. Donations you record are saved on this phone and sent when you are back online.',
 homeTag:'Donation receipts and thank-you messages',homeWhat:'What you can do',feat1:'Record a donation and print a receipt',feat2:'Send the donor a thank-you on WhatsApp',feat3:'See totals and export to Excel',navHome:'Home',profile:'Profile',profileHint:'Sign in as:',adminEntry:'Admin',adminEntryHint:'Team, totals, exports and settings',collectorEntry:'Collector',collectorEntryHint:'Record donations and receipts',
 adminSignIn:'Admin sign-in',collectorSignIn:'Collector sign-in',loginIdAdmin:'Login ID',back:'Back',installApp:'Install app',iosInstall:'On iPhone: tap Share, then “Add to Home Screen”.',
 email:'Email address',emailNote:'A password is created automatically and emailed to this address. The representative chooses their own password at first sign-in.',loginHint:'Email or login ID',
@@ -34,7 +34,7 @@ send:'بھیجیں',sent:'بھیج دیا',copyNums:'سب نمبر کاپی کر
 saved:'محفوظ ہو گیا',cancelled:'منسوخ',by:'وصول کنندہ',received:'وصول از',date:'تاریخ',noReceipt:'رسید نمبر',filterAll:'سب',pass2:'نیا پاس ورڈ',mine:'میری وصولی',
 cashNote:'نقد وصول سے مراد نقد میں ملی رقم ہے۔ نمائندہ جب بھی دفتر کو نقد دے، درج کریں۔',exportT:'ایکسل میں ڈاؤن لوڈ',myPass:'میرا پاس ورڈ بدلیں',oldPass:'موجودہ پاس ورڈ',
 autoSend:'سب کو خودکار بھیجیں',autoNote:'آپ کا منظور شدہ واٹس ایپ ٹیمپلیٹ استعمال ہوگا۔ صرف رضامند ڈونرز کو جائے گا۔',offline:'اس فون میں محفوظ ہو گیا۔ انٹرنیٹ آتے ہی اپ لوڈ ہوگا۔',pendingUp:'اپ لوڈ کے منتظر',
-waAuto:'شکریہ خودکار بھیج دیا گیا',waFail:'خودکار واٹس ایپ ناکام',resend:'دوبارہ کوشش',waQueued:'شکریہ بھیجا جا رہا ہے…'};
+waAuto:'شکریہ خودکار بھیج دیا گیا',waFail:'خودکار واٹس ایپ ناکام',resend:'دوبارہ کوشش',waQueued:'شکریہ بھیجا جا رہا ہے…',loadMore:'پرانے عطیات دکھائیں'};
 const TYPE_UR = {Zakat:'زکوٰۃ',Sadaqah:'صدقہ',Nafl:'نفل',Fitrah:'فطرہ',Fidya:'فدیہ',General:'عام عطیہ'};
 let lang = 'en'; try { lang = localStorage.getItem('lang') || 'en'; } catch (e) {}
 const t = k => (lang === 'ur' && UR[k]) || EN[k] || k;
@@ -111,8 +111,24 @@ const saveState = st => { try { localStorage.setItem(SKEY, JSON.stringify(st)); 
 const loadState = () => { try { return JSON.parse(localStorage.getItem(SKEY) || 'null'); } catch (e) { return null; } };
 const forgetState = () => { try { localStorage.removeItem(SKEY); } catch (e) {} };
 
+// The session cookie can only be ended by the server. If sign-out happens with no signal, remember it and finish
+// before anything else next time, so reopening the app never signs that person back in.
+const LKEY = 'logout-pending';
+async function finishSignOut() {
+  let due = null; try { due = localStorage.getItem(LKEY); } catch (e) {}
+  if (!due) return;
+  await api('POST', '/api/logout'); try { localStorage.removeItem(LKEY); } catch (e) {}
+}
+async function signOut() {
+  try { localStorage.setItem(LKEY, '1'); } catch (e) {}
+  forgetState();
+  await api('POST', '/api/logout').then(() => { try { localStorage.removeItem(LKEY); } catch (e) {} }).catch(() => {});
+  S.me = null; entry = null; guestTab = 'home';
+}
+
 async function boot() {
   try {
+    await finishSignOut();
     const st = await api('GET', '/api/state');
     Object.assign(S, { me: st.me, settings: st.settings, needsSetup: st.needsSetup, whatsappApi: st.whatsappApi, types: st.types, modes: st.modes });
     if (S.me) saveState({ me: S.me, settings: S.settings, whatsappApi: S.whatsappApi, types: S.types, modes: S.modes }); else forgetState();
@@ -142,7 +158,7 @@ function render() {
     h('header', { class: 'top' }, h('div', { class: 't' }, h('b', {}, S.settings.orgName), h('small', {}, S.me.name + ' · ' + S.me.centre + (isAdmin() ? ' · Admin' : ''),
       pend ? h('span', { class: 'pill' }, pend + ' ' + t('pendingUp')) : null,
       rej ? h('span', { class: 'pill warn', onclick: showRejected }, rej + ' ' + t('rejected')) : null)),
-      h('button', { onclick: setLang }, t('language')), h('button', { onclick: async () => { await api('POST', '/api/logout').catch(() => {}); S.me = null; forgetState(); entry = null; guestTab = 'home'; draft = {}; render(); } }, t('signOut'))),
+      h('button', { onclick: setLang }, t('language')), h('button', { onclick: async () => { await signOut(); draft = {}; render(); } }, t('signOut'))),
     main,
     h('nav', { class: 'bar' }, nav.map(([k, ic, lab]) => h('button', { class: S.view === k ? 'on' : '', onclick: () => { S.view = k; q = ''; qType = ''; render(); window.scrollTo(0, 0); } }, h('span', { class: 'i' }, ic), lab))));
   main.append(h('p', { class: 'mut center' }, t('loading')));
@@ -182,7 +198,7 @@ function guestView() {
 function loginView() {
   const admin = entry === 'admin';
   const id = h('input', { autocomplete: 'username', autocapitalize: 'none', type: admin ? 'text' : 'email', placeholder: admin ? t('loginIdAdmin') : t('email') }), pw = h('input', { type: 'password', autocomplete: 'current-password', placeholder: t('password') }), msg = h('div');
-  const go = async () => { msg.replaceChildren(); try { await api('POST', '/api/login', { loginId: id.value, password: pw.value, role: entry }); await boot(); } catch (e) { msg.append(h('div', { class: 'err' }, e.message)); } };
+  const go = async () => { msg.replaceChildren(); try { await finishSignOut(); await api('POST', '/api/login', { loginId: id.value, password: pw.value, role: entry }); await boot(); } catch (e) { msg.append(h('div', { class: 'err' }, e.message)); } };
   pw.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   return h('div', { class: 'login' }, h('button', { class: 'btn sm ghost', onclick: () => { entry = null; render(); } }, '← ' + t('back')), h('div', { class: 'logo' }, '🤲'),
     h('h2', { class: 'center' }, admin ? t('adminSignIn') : t('collectorSignIn')),
@@ -287,11 +303,19 @@ function cancelDlg(d) {
 /* ================= list ================= */
 async function listView() {
   const box = h('div', { class: 'card' });
+  const PAGE = 100; let run = 0;   // run: ignore answers to an older search
+  const page = last => api('GET', '/api/donations?limit=' + PAGE + '&q=' + encodeURIComponent(q) + (qType ? '&type=' + qType : '') + (last ? '&before=' + last.createdAt + '_' + last.id : ''));
+  const row = d => h('div', { class: 'item', onclick: () => showReceipt(d) }, h('div', { class: 'm' }, h('b', {}, d.name), h('small', {}, d.receiptNo + ' · ' + fdate(d.createdAt) + ' · ' + d.city)),
+      h('div', { class: 'a' }, fmt(d.amount), h('div', {}, h('span', { class: 'tag' + (d.status === 'cancelled' ? ' x' : '') }, d.status === 'cancelled' ? t('cancelled') : tl(d.type)))));
+  const more = rows => rows.length === PAGE && h('button', { class: 'btn alt', onclick: async e => {
+    const b = e.currentTarget, mine = run; b.disabled = true;
+    try { const next = await page(rows[rows.length - 1]); if (mine === run) b.replaceWith(...[...next.map(row), more(next)].filter(Boolean)); }
+    catch (err) { b.disabled = false; toast(err.message); }
+  } }, t('loadMore'));
   const load = async () => {
-    const rows = await api('GET', '/api/donations?q=' + encodeURIComponent(q) + (qType ? '&type=' + qType : '')).catch(e => { box.replaceChildren(h('div', { class: 'err' }, e.message)); return null; });
-    if (!rows) return;
-    box.replaceChildren(...(rows.length ? rows.map(d => h('div', { class: 'item', onclick: () => showReceipt(d) }, h('div', { class: 'm' }, h('b', {}, d.name), h('small', {}, d.receiptNo + ' · ' + fdate(d.createdAt) + ' · ' + d.city)),
-      h('div', { class: 'a' }, fmt(d.amount), h('div', {}, h('span', { class: 'tag' + (d.status === 'cancelled' ? ' x' : '') }, d.status === 'cancelled' ? t('cancelled') : tl(d.type)))))) : [h('p', { class: 'mut center' }, t('none'))]));
+    const mine = ++run;
+    try { const rows = await page(); if (mine === run) box.replaceChildren(...(rows.length ? [...rows.map(row), more(rows)].filter(Boolean) : [h('p', { class: 'mut center' }, t('none'))])); }
+    catch (e) { if (mine === run) box.replaceChildren(h('div', { class: 'err' }, e.message)); }
   };
   const search = h('input', { placeholder: t('searchPh'), value: q, oninput: debounce(e => { q = e.target.value; load(); }, 300) });
   const tc = h('div', { class: 'chips', style: 'margin-top:10px' }); const drawT = () => tc.replaceChildren(...[''].concat(S.types).map(x => h('button', { class: 'chip' + (qType === x ? ' on' : ''), onclick: () => { qType = x; drawT(); load(); } }, x ? tl(x) : t('filterAll')))); drawT();
@@ -345,7 +369,7 @@ function mustChangeView() {
   const save = async () => { msg.replaceChildren(); try { await api('POST', '/api/password', { oldPassword: op.value, newPassword: np.value }); S.me = { ...S.me, mustChange: false }; toast(t('saved')); render(); } catch (e) { msg.append(h('div', { class: 'err' }, e.message)); } };
   return h('div', { class: 'login' }, h('div', { class: 'logo' }, '🤲'), h('h2', { class: 'center' }, t('mustTitle')), h('p', { class: 'center mut' }, t('mustInfo')),
     h('div', { class: 'card' }, h('label', {}, t('tempPass')), op, h('label', {}, t('pass2')), np, msg, h('button', { class: 'btn', onclick: save }, t('save')),
-      h('button', { class: 'btn ghost', onclick: async () => { await api('POST', '/api/logout').catch(() => {}); S.me = null; forgetState(); entry = null; guestTab = 'home'; render(); } }, t('signOut'))));
+      h('button', { class: 'btn ghost', onclick: async () => { await signOut(); render(); } }, t('signOut'))));
 }
 
 /* ================= donors & message ================= */
