@@ -1,0 +1,14 @@
+# One-click-style deploy on Render.com (paid "Starter" plan needed for the persistent disk)
+services:
+  - type: web
+    name: ngo-donations
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    disk: { name: data, mountPath: /data, sizeGB: 1 }
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: DB_PATH, value: /data/donations.db }
+      - { key: TZ, value: Asia/Kolkata }
+      - { key: APP_SECRET, generateValue: true }
+      - { key: BASE_URL, sync: false }
