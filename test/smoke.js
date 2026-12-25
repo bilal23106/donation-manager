@@ -43,14 +43,14 @@ function client() {
   r = await rep('GET', '/api/export/donations'); ok(r.status === 403, 'representative cannot export');
 
   console.log('Donations');
-  const d1 = { name: 'Imran', phone: '98765 43210', city: 'Aligarh', amount: 5000, type: 'Zakat', purpose: 'Education', mode: 'Cash', optIn: true };
+  const d1 = { name: 'Imran', phone: '98765 43210', city: 'Aligarh', amount: 5000, type: 'Zakat', mode: 'Cash', optIn: true };
   r = await rep('POST', '/api/donations', { ...d1, amount: 0 }); ok(r.status === 400, 'zero amount rejected');
   r = await rep('POST', '/api/donations', { ...d1, phone: '123' }); ok(r.status === 400, 'bad phone rejected');
   r = await rep('POST', '/api/donations', { ...d1, type: 'Hack' }); ok(r.status === 400, 'unknown type rejected');
   r = await rep('POST', '/api/donations', { ...d1, clientRef: 'abc-1' }); ok(r.status === 200 && /^AL\d\d-0001$/.test(r.body.donation.receiptNo), 'receipt number issued: ' + r.body.donation.receiptNo);
   ok(r.body.donation.phone === '919876543210', 'phone normalised with country code');
   ok(/\/r\/\d+\/[0-9a-f]{20}$/.test(r.body.donation.link), 'public receipt link created');
-  ok(r.body.donation.message.includes('₹5,000') && r.body.donation.message.includes('Zakat') && r.body.donation.message.includes('via Cash'), 'thank-you message names the amount, type and payment mode');
+  ok(!('purpose' in r.body.donation) && r.body.donation.message.includes('₹5,000') && r.body.donation.message.includes('Zakat') && r.body.donation.message.includes('via Cash'), 'thank-you message names the amount, type and payment mode');
   const first = r.body.donation;
   r = await rep('POST', '/api/donations', { ...d1, clientRef: 'abc-1' }); ok(r.body.duplicate === true && r.body.donation.receiptNo === first.receiptNo, 'offline retry does not create a duplicate');
   const par = await Promise.all(Array.from({ length: 25 }, (_, i) => rep2('POST', '/api/donations', { ...d1, name: 'P' + i, phone: '90000000' + String(10 + i), amount: 100 + i, type: 'Sadaqah', mode: 'UPI' })));
@@ -66,7 +66,7 @@ function client() {
   r = await admin('GET', '/api/donations?q=sara'); ok(r.body.length === 1 && r.body[0].name === 'Sara', 'search by name works');
 
   console.log('Dashboard');
-  r = await admin('GET', '/api/stats?range=all'); const expected = 5000 + 2500 + Array.from({ length: 25 }, (_, i) => 100 + i).reduce((a, b) => a + b, 0);
+  r = await admin('GET', '/api/stats?range=all'); ok(!('byPurpose' in r.body), 'no purpose breakdown any more'); const expected = 5000 + 2500 + Array.from({ length: 25 }, (_, i) => 100 + i).reduce((a, b) => a + b, 0);
   ok(r.body.total === expected, 'admin total correct: ' + r.body.total); ok(r.body.zakat === 5000, 'zakat total separate');
   ok(r.body.byRep.length === 2, 'per-representative totals present');
   r = await rep('GET', '/api/donors/lookup?phone=9876543210'); ok(r.body && r.body.name === 'Imran', 'returning donor auto-fill lookup works');

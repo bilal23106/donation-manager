@@ -46,7 +46,7 @@ app.use(helmet({
     }
   }
 }));
-app.use(express.json({ limit: '100kb' }));
+app.use(express.json({ limit: '100kb', verify: (req, res, buf) => { req.rawBody = buf; } }));
 app.use(cookieParser());
 
 /* ---------- helpers ---------- */
@@ -76,7 +76,7 @@ function words(n) {
 }
 function fill(tpl, d, s) {
   return tpl.replace(/\{name\}/g, d.name).replace(/\{amount\}/g, rupees(d.amount)).replace(/\{type\}/g, d.type).replace(/\{mode\}/g, d.mode)
-    .replace(/\{purpose\}/g, d.purpose).replace(/\{receipt\}/g, d.receipt_no).replace(/\{org\}/g, s.orgName);
+    .replace(/\{receipt\}/g, d.receipt_no).replace(/\{org\}/g, s.orgName);
 }
 function sinceFor(range) {
   const n = new Date();
@@ -88,7 +88,7 @@ function sinceFor(range) {
 function publicUser(u) { return { id: u.id, loginId: u.login_id, name: u.name, centre: u.centre, code: u.code, role: u.role, active: !!u.active }; }
 function donationOut(d, req, s) {
   const o = {
-    id: d.id, receiptNo: d.receipt_no, phone: d.phone, name: d.name, city: d.city, amount: d.amount, type: d.type, purpose: d.purpose,
+    id: d.id, receiptNo: d.receipt_no, phone: d.phone, name: d.name, city: d.city, amount: d.amount, type: d.type,
     mode: d.mode, notes: d.notes, status: d.status, cancelReason: d.cancel_reason, createdAt: d.created_at,
     repId: d.user_id, repName: d.rep_name, centre: d.centre, waStatus: d.wa_status, waError: d.wa_error
   };
@@ -174,11 +174,38 @@ app.get('/r/:id/:sig', (req, res) => {
 h1{font-size:20px;text-align:center;color:#0a5c3a;margin:0}p{text-align:center;margin:4px 0;color:#555}table{width:100%;border-collapse:collapse;margin-top:10px}td{padding:7px 4px;border-bottom:1px dotted #bbb}td:last-child{text-align:right;font-weight:600}
 .a{font-size:30px;font-weight:800;text-align:center;color:#0a5c3a;margin:16px 0 2px}.x{background:#fdecea;color:#b42318;text-align:center;padding:8px;border-radius:8px;font-weight:700;margin-top:10px}button{display:block;margin:16px auto 0;padding:12px 22px;border:0;border-radius:10px;background:#0f7a4d;color:#fff;font-size:16px}@media print{button{display:none}body{background:#fff}}</style></head><body><div class="r">
 <h1>${e(s.orgName)}</h1><p>${e(s.regLine)}</p><p>${e(s.address)}</p><table>
-${row('Receipt No.', d.receipt_no)}${row('Date', new Date(d.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }))}${row('Received from', d.name)}${row('City', d.city)}${row('Type', d.type)}${row('Purpose', d.purpose)}${row('Payment mode', d.mode)}${row('Collected by', d.rep_name + ' (' + d.centre + ')')}</table>
+${row('Receipt No.', d.receipt_no)}${row('Date', new Date(d.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }))}${row('Received from', d.name)}${row('City', d.city)}${row('Type', d.type)}${row('Payment mode', d.mode)}${row('Collected by', d.rep_name + ' (' + d.centre + ')')}</table>
 <div class="a">${e(rupees(d.amount))}</div><p>Rupees ${e(words(d.amount))} only</p>${d.status === 'cancelled' ? '<div class="x">CANCELLED</div>' : ''}<p style="margin-top:14px">JazakAllah Khair. Thank you for your support.</p></div>
 <button id="p">Print / Save as PDF</button><script src="/receipt.js"></script></body></html>`);
 });
 app.get('/receipt.js', (req, res) => res.type('js').send("document.getElementById('p').onclick=function(){window.print()}"));
+
+/* ---------- WhatsApp delivery webhook (Meta calls this; no sign-in cookie) ---------- */
+// Setup in Meta: Callback URL = <BASE_URL>/webhook/whatsapp, Verify token = WHATSAPP_VERIFY_TOKEN, subscribe to "messages".
+app.get('/webhook/whatsapp', (req, res) => {
+  const tok = process.env.WHATSAPP_VERIFY_TOKEN;
+  if (tok && req.query['hub.mode'] === 'subscribe' && req.query['hub.verify_token'] === tok) return res.status(200).send(String(req.query['hub.challenge'] || ''));
+  res.sendStatus(403);
+});
+const WA_RANK = { sending: 1, sent: 2, delivered: 3, read: 4 };
+app.post('/webhook/whatsapp', (req, res) => {
+  const secret = process.env.WHATSAPP_APP_SECRET;
+  const sig = String(req.get('x-hub-signature-256') || '');
+  const want = secret && req.rawBody ? 'sha256=' + crypto.createHmac('sha256', secret).update(req.rawBody).digest('hex') : '';
+  if (!want || sig.length !== want.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want))) return res.sendStatus(403);
+  try {
+    for (const e of (req.body.entry || [])) for (const c of (e.changes || [])) for (const st of ((c.value && c.value.statuses) || [])) {
+      const row = db.prepare('SELECT id, wa_status FROM donations WHERE wa_msg_id = ?').get(st.id);
+      if (!row) continue;
+      if (st.status === 'failed') {
+        if (row.wa_status !== 'read') db.prepare("UPDATE donations SET wa_status='failed', wa_error=? WHERE id=?").run(String((st.errors && st.errors[0] && (st.errors[0].title || st.errors[0].message)) || 'Delivery failed').slice(0, 300), row.id);
+      } else if ((WA_RANK[st.status] || 0) > (WA_RANK[row.wa_status] || 0)) {
+        db.prepare('UPDATE donations SET wa_status=? WHERE id=?').run(st.status, row.id);
+      }
+    }
+  } catch (err) { console.error('webhook', err.message); }
+  res.sendStatus(200);
+});
 
 /* ---------- everything below needs sign-in ---------- */
 app.use('/api', (req, res, next) => (['/health', '/state', '/setup', '/login', '/logout'].includes(req.path) ? next() : auth(req, res, next)));
@@ -206,7 +233,7 @@ app.get('/api/donations', (req, res) => {
 app.post('/api/donations', (req, res) => {
   const s = getSettings(), b = req.body;
   const name = str(b.name, 80), city = str(b.city, 60), phone = normPhone(b.phone, s.cc), amount = Math.round(Number(b.amount));
-  const purpose = str(b.purpose, 40) || 'General', notes = str(b.notes, 200), clientRef = str(b.clientRef, 64) || null;
+  const notes = str(b.notes, 200), clientRef = str(b.clientRef, 64) || null;
   if (!name || !city) return bad(res, 'Name and city are required');
   if (phone.length < 11 || phone.length > 15) return bad(res, 'Enter a valid mobile number');
   if (!(amount > 0) || amount > 1e9) return bad(res, 'Enter a valid amount');
@@ -222,8 +249,8 @@ app.post('/api/donations', (req, res) => {
     const no = `${u.code}-${String(u.next_no).padStart(4, '0')}`;
     db.prepare(`INSERT INTO donors(phone,name,city,opt_in,created_at,updated_at) VALUES(?,?,?,?,?,?)
       ON CONFLICT(phone) DO UPDATE SET name=excluded.name, city=excluded.city, opt_in=excluded.opt_in, updated_at=excluded.updated_at`).run(phone, name, city, optIn, now, now);
-    return db.prepare(`INSERT INTO donations(receipt_no,phone,name,city,amount,type,purpose,mode,notes,user_id,client_ref,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .run(no, phone, name, city, amount, b.type, purpose, b.mode, notes, req.user.id, clientRef, now).lastInsertRowid;
+    return db.prepare(`INSERT INTO donations(receipt_no,phone,name,city,amount,type,mode,notes,user_id,client_ref,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(no, phone, name, city, amount, b.type, b.mode, notes, req.user.id, clientRef, now).lastInsertRowid;
   })();
   const d = db.prepare(DON_SELECT + ' WHERE d.id = ?').get(id);
   audit(req.user.login_id, 'donation', `${d.receipt_no} ${amount}`);
@@ -231,7 +258,7 @@ app.post('/api/donations', (req, res) => {
   if (wa.configured() && optIn) {
     db.prepare("UPDATE donations SET wa_status='sending' WHERE id=?").run(id); out.waStatus = 'sending';
     wa.sendThanks(phone, { name, amountText: rupees(amount), type: b.type, mode: b.mode, receiptNo: d.receipt_no, link: out.link })
-      .then(() => db.prepare("UPDATE donations SET wa_status='sent' WHERE id=?").run(id))
+      .then(mid => db.prepare("UPDATE donations SET wa_status='sent', wa_msg_id=? WHERE id=? AND wa_status IN ('sending','sent')").run(mid, id))
       .catch(e => db.prepare("UPDATE donations SET wa_status='failed', wa_error=? WHERE id=?").run(String(e.message).slice(0, 300), id));
   }
   res.json({ donation: out, whatsappApi: wa.configured() });
@@ -250,7 +277,7 @@ app.post('/api/donations/:id/resend', (req, res) => {
   if (!d || (req.user.role !== 'admin' && d.user_id !== req.user.id)) return bad(res, 'Not found', 404);
   const o = donationOut(d, req, s);
   wa.sendThanks(d.phone, { name: d.name, amountText: rupees(d.amount), type: d.type, mode: d.mode, receiptNo: d.receipt_no, link: o.link })
-    .then(() => { db.prepare("UPDATE donations SET wa_status='sent', wa_error=NULL WHERE id=?").run(d.id); res.json({ ok: true }); })
+    .then(mid => { db.prepare("UPDATE donations SET wa_status='sent', wa_error=NULL, wa_msg_id=? WHERE id=?").run(mid, d.id); res.json({ ok: true }); })
     .catch(e => { db.prepare("UPDATE donations SET wa_status='failed', wa_error=? WHERE id=?").run(String(e.message).slice(0, 300), d.id); bad(res, e.message, 502); });
 });
 
@@ -269,7 +296,7 @@ app.get('/api/stats', (req, res) => {
   });
   res.json({
     total: sum(rows), count: rows.length, zakat: sum(rows.filter(r => r.type === 'Zakat')), cash: sum(rows.filter(r => r.mode === 'Cash')),
-    byRep: admin ? groupBy(rows, 'rep') : [], byType: groupBy(rows, 'type'), byPurpose: groupBy(rows, 'purpose'), byMode: groupBy(rows, 'mode'), cashTable: cash
+    byRep: admin ? groupBy(rows, 'rep') : [], byType: groupBy(rows, 'type'), byMode: groupBy(rows, 'mode'), cashTable: cash
   });
 });
 
@@ -318,7 +345,16 @@ app.get('/api/donors', adminOnly, (req, res) => {
   res.json(db.prepare(`SELECT p.phone, p.name, p.city, p.opt_in AS optIn, COALESCE(SUM(CASE WHEN d.status='ok' THEN d.amount END),0) AS total
     FROM donors p LEFT JOIN donations d ON d.phone=p.phone GROUP BY p.phone ORDER BY total DESC`).all().map(r => ({ ...r, optIn: !!r.optIn })));
 });
-app.get('/api/settings', adminOnly, (req, res) => res.json({ ...getSettings(), whatsappApi: wa.configured(), broadcastApi: wa.broadcastConfigured() }));
+app.get('/api/settings', adminOnly, (req, res) => res.json({ ...getSettings(), whatsappApi: wa.configured(), broadcastApi: wa.broadcastConfigured(),
+  webhookUrl: baseUrl(req) + '/webhook/whatsapp', webhookReady: !!(process.env.WHATSAPP_VERIFY_TOKEN && process.env.WHATSAPP_APP_SECRET) }));
+// Sends the real thank-you template to one number so the admin can check the WhatsApp connection.
+app.post('/api/whatsapp/test', adminOnly, async (req, res) => {
+  if (!wa.configured()) return bad(res, 'WhatsApp API is not set up yet. See the README, section 3.');
+  const phone = normPhone(req.body.phone, getSettings().cc);
+  if (phone.length < 11 || phone.length > 15) return bad(res, 'Enter a valid mobile number');
+  try { await wa.sendThanks(phone, { name: 'Test donor', amountText: rupees(100), type: 'Zakat', mode: 'UPI', receiptNo: 'TEST-0001', link: baseUrl(req) }); audit(req.user.login_id, 'whatsapp-test', phone); res.json({ ok: true }); }
+  catch (e) { bad(res, e.message, 502); }
+});
 app.put('/api/settings', adminOnly, (req, res) => {
   const b = req.body, o = {};
   if ('orgName' in b) o.orgName = str(b.orgName, 80) || 'Your NGO Name';
@@ -356,8 +392,8 @@ async function sendXlsx(res, name, sheet, cols, rows) {
 app.get('/api/export/:kind', adminOnly, async (req, res) => {
   const k = req.params.kind, stamp = new Date().toISOString().slice(0, 10);
   if (k === 'donations') {
-    const rows = db.prepare(`${DON_SELECT} ORDER BY d.created_at DESC`).all().map(d => ({ no: d.receipt_no, date: new Date(d.created_at), name: d.name, phone: '+' + d.phone, city: d.city, amount: d.amount, type: d.type, purpose: d.purpose, mode: d.mode, rep: d.rep_name, centre: d.centre, status: d.status === 'ok' ? 'OK' : 'Cancelled', wa: d.wa_status }));
-    return sendXlsx(res, `donations-${stamp}.xlsx`, 'Donations', [['Receipt', 'no', 12], ['Date', 'date', 20], ['Donor', 'name', 24], ['Mobile', 'phone', 16], ['City', 'city', 16], ['Amount', 'amount', 12], ['Type', 'type', 12], ['Purpose', 'purpose', 18], ['Mode', 'mode', 14], ['Representative', 'rep', 20], ['Centre', 'centre', 16], ['Status', 'status', 12], ['WhatsApp', 'wa', 12]], rows);
+    const rows = db.prepare(`${DON_SELECT} ORDER BY d.created_at DESC`).all().map(d => ({ no: d.receipt_no, date: new Date(d.created_at), name: d.name, phone: '+' + d.phone, city: d.city, amount: d.amount, type: d.type, mode: d.mode, rep: d.rep_name, centre: d.centre, status: d.status === 'ok' ? 'OK' : 'Cancelled', wa: d.wa_status }));
+    return sendXlsx(res, `donations-${stamp}.xlsx`, 'Donations', [['Receipt', 'no', 12], ['Date', 'date', 20], ['Donor', 'name', 24], ['Mobile', 'phone', 16], ['City', 'city', 16], ['Amount', 'amount', 12], ['Type', 'type', 12], ['Mode', 'mode', 14], ['Representative', 'rep', 20], ['Centre', 'centre', 16], ['Status', 'status', 12], ['WhatsApp', 'wa', 12]], rows);
   }
   if (k === 'donors') {
     const rows = db.prepare(`SELECT p.*, COALESCE(SUM(CASE WHEN d.status='ok' THEN d.amount END),0) total FROM donors p LEFT JOIN donations d ON d.phone=p.phone GROUP BY p.phone ORDER BY total DESC`).all().map(p => ({ name: p.name, phone: '+' + p.phone, city: p.city, opt: p.opt_in ? 'Yes' : 'No', total: p.total }));

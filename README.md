@@ -4,12 +4,19 @@ A standalone web app (works as an installable phone app) for an NGO with many ce
 
 * Representatives log in, enter a donation in about 20 seconds and get a numbered receipt.
 * The donor gets a thank-you on WhatsApp (automatic with the WhatsApp API, or one tap without it).
-* Admin sees totals per representative, centre, type (Zakat / Sadaqah / Nafl ...), purpose and payment mode, cash handovers, and exports everything to Excel.
+* Admin sees totals per representative, centre, type (Zakat / Sadaqah / Nafl ...) and payment mode, cash handovers, and exports everything to Excel.
 * Works in English and Urdu. Works offline: entries made without internet upload by themselves later.
 
 Everything lives in one small Node.js server with a SQLite database file. No Claude account is needed to run it.
 
 ---------------------------------------------------------------------
+
+### Delivery ticks and test message (optional, recommended)
+
+1. In Meta, WhatsApp > Configuration, set **Callback URL** to `https://YOUR-APP/webhook/whatsapp` and **Verify token** to any long random text. Put the same text in `WHATSAPP_VERIFY_TOKEN`.
+2. Put your Meta app secret (App settings > Basic) in `WHATSAPP_APP_SECRET`. The app rejects any webhook call that is not signed with it.
+3. Subscribe to the **messages** field. Each donation then moves from Sent to Delivered to Read in the app.
+4. In the app, open **More > Settings > WhatsApp** and use **Send a test message** to check the connection with your own number.
 
 ## 1. Try it on your computer (5 minutes)
 

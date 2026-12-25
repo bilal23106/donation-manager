@@ -2,9 +2,9 @@
 'use strict';
 /* ================= text (English + Urdu) ================= */
 const EN = {repCol:'Representative',signIn:'Sign in',loginId:'Login ID',password:'Password',signOut:'Sign out',newDon:'New donation',donations:'Donations',dash:'Dashboard',team:'Team',donors:'Donors',msg:'Message',more:'More',
-donorName:'Donor name',phone:'Mobile number',city:'City / area',cityHint:'e.g. Aligarh, Delhi',amount:'Amount (₹)',type:'Type',purpose:'Purpose',mode:'Payment mode',
+donorName:'Donor name',phone:'Mobile number',city:'City / area',cityHint:'e.g. Aligarh, Delhi',amount:'Amount (₹)',type:'Type',mode:'Payment mode',
 saveMake:'Save & make receipt',optIn:'Donor is happy to receive WhatsApp updates',receipt:'Receipt',sendWA:'Send thank-you on WhatsApp',copyText:'Copy receipt text',openReceipt:'Open printable receipt',close:'Close',
-today:'Today',month:'This month',year:'This year',all:'All time',total:'Total collected',count:'Donations',byRep:'By representative',byType:'By type',byPurpose:'By purpose',byMode:'By payment mode',
+today:'Today',month:'This month',year:'This year',all:'All time',total:'Total collected',count:'Donations',byRep:'By representative',byType:'By type',byMode:'By payment mode',
 cash:'Cash handover',searchPh:'Search name, phone, receipt…',none:'Nothing here yet.',cancel:'Cancel this entry',reason:'Reason for cancelling',confirm:'Confirm',settings:'Settings',language:'اردو',
 newRep:'Add representative',name:'Full name',centre:'Centre / branch',setPass:'Password (min 6 characters)',create:'Create',disable:'Disable',enable:'Enable',reset:'Reset password',handover:'Record cash handed over',
 collected:'Cash collected',handed:'Handed to office',pending:'Pending',zakatTotal:'Zakat collected',loading:'Loading…',setupTitle:'Set up your admin account',setupInfo:'You are the first person here, so this account becomes the Admin.',
@@ -13,11 +13,11 @@ allCities:'All cities',allTypes:'All types',send:'Send',sent:'Sent',copyNums:'Co
 tpl:'WhatsApp thank-you text',save:'Save',saved:'Saved',cancelled:'CANCELLED',by:'Collected by',received:'Received from',date:'Date',noReceipt:'Receipt no.',filterAll:'All',pass2:'New password',
 mine:'My collection',cashNote:'Cash collected means entries paid in cash. Record each time a representative hands cash to the office.',exportT:'Download to Excel',myPass:'Change my password',oldPass:'Current password',
 autoSend:'Send automatically to all',autoNote:'Uses your approved WhatsApp template. Only donors who agreed will receive it.',offline:'Saved on this phone. It will upload when you are online.',pendingUp:'waiting to upload',
-waAuto:'Thank-you sent automatically',waFail:'Automatic WhatsApp failed',resend:'Try again',waQueued:'Sending thank-you…'};
+waAuto:'Receipt and thank-you sent to the donor on WhatsApp',waDelivered:'Delivered to the donor’s WhatsApp',waRead:'Donor has read it',waTest:'Send a test message',waTestHint:'Mobile number to test with',waWebhook:'Delivery tracking (optional)',waFail:'Automatic WhatsApp failed',resend:'Try again',waQueued:'Sending thank-you…'};
 const UR = {repCol:'نمائندہ',signIn:'لاگ ان',loginId:'لاگ ان آئی ڈی',password:'پاس ورڈ',signOut:'باہر نکلیں',newDon:'نیا عطیہ',donations:'عطیات',dash:'ڈیش بورڈ',team:'ٹیم',donors:'ڈونرز',msg:'پیغام',more:'مزید',
-donorName:'ڈونر کا نام',phone:'موبائل نمبر',city:'شہر / علاقہ',cityHint:'مثلاً علی گڑھ، دہلی',amount:'رقم (₹)',type:'قسم',purpose:'مد',mode:'ادائیگی کا طریقہ',
+donorName:'ڈونر کا نام',phone:'موبائل نمبر',city:'شہر / علاقہ',cityHint:'مثلاً علی گڑھ، دہلی',amount:'رقم (₹)',type:'قسم',mode:'ادائیگی کا طریقہ',
 saveMake:'محفوظ کریں اور رسید بنائیں',optIn:'ڈونر واٹس ایپ پیغامات لینے پر راضی ہے',receipt:'رسید',sendWA:'واٹس ایپ پر شکریہ بھیجیں',copyText:'رسید کا متن کاپی کریں',openReceipt:'پرنٹ والی رسید کھولیں',close:'بند کریں',
-today:'آج',month:'اس مہینے',year:'اس سال',all:'کل',total:'کل وصولی',count:'عطیات',byRep:'نمائندے کے لحاظ سے',byType:'قسم کے لحاظ سے',byPurpose:'مد کے لحاظ سے',byMode:'ادائیگی کے لحاظ سے',
+today:'آج',month:'اس مہینے',year:'اس سال',all:'کل',total:'کل وصولی',count:'عطیات',byRep:'نمائندے کے لحاظ سے',byType:'قسم کے لحاظ سے',byMode:'ادائیگی کے لحاظ سے',
 cash:'نقد حوالگی',searchPh:'نام، فون، رسید تلاش کریں…',none:'ابھی کچھ نہیں۔',cancel:'یہ اندراج منسوخ کریں',reason:'منسوخی کی وجہ',confirm:'تصدیق',settings:'سیٹنگز',language:'English',
 newRep:'نمائندہ شامل کریں',name:'پورا نام',centre:'سینٹر / برانچ',setPass:'پاس ورڈ (کم از کم 6 حرف)',create:'بنائیں',disable:'بند کریں',enable:'چالو کریں',reset:'پاس ورڈ ری سیٹ',handover:'نقد حوالگی درج کریں',
 collected:'نقد وصول',handed:'دفتر کو دیا',pending:'باقی',zakatTotal:'زکوٰۃ وصول',loading:'لوڈ ہو رہا ہے…',setupTitle:'ایڈمن اکاؤنٹ بنائیں',setupInfo:'آپ پہلے شخص ہیں، اس لیے یہ اکاؤنٹ ایڈمن ہوگا۔',
@@ -28,7 +28,6 @@ cashNote:'نقد وصول سے مراد نقد میں ملی رقم ہے۔ نم�
 autoSend:'سب کو خودکار بھیجیں',autoNote:'آپ کا منظور شدہ واٹس ایپ ٹیمپلیٹ استعمال ہوگا۔ صرف رضامند ڈونرز کو جائے گا۔',offline:'اس فون میں محفوظ ہو گیا۔ انٹرنیٹ آتے ہی اپ لوڈ ہوگا۔',pendingUp:'اپ لوڈ کے منتظر',
 waAuto:'شکریہ خودکار بھیج دیا گیا',waFail:'خودکار واٹس ایپ ناکام',resend:'دوبارہ کوشش',waQueued:'شکریہ بھیجا جا رہا ہے…'};
 const TYPE_UR = {Zakat:'زکوٰۃ',Sadaqah:'صدقہ',Nafl:'نفل',Fitrah:'فطرہ',Fidya:'فدیہ',General:'عام عطیہ'};
-const PURPOSES = ['Education','Scholarship','Orphans','Masjid / Madrasa','General','Other'];
 let lang = 'en'; try { lang = localStorage.getItem('lang') || 'en'; } catch (e) {}
 const t = k => (lang === 'ur' && UR[k]) || EN[k] || k;
 const tl = x => (lang === 'ur' && TYPE_UR[x]) || x;
@@ -152,7 +151,7 @@ function chips(label, opts, key, labelFn) {
   draw(); return [h('label', {}, label), wrap];
 }
 async function newView() {
-  draft = { type: 'Zakat', purpose: 'Education', mode: 'Cash', optIn: true, ...draft };
+  draft = { type: 'Zakat', mode: 'Cash', optIn: true, ...draft };
   const cities = await api('GET', '/api/cities').catch(() => []);
   const inp = (k, ph, extra) => h('input', { value: draft[k] || '', placeholder: ph || '', oninput: e => { draft[k] = e.target.value; }, ...extra });
   const nameI = inp('name', '', { autocomplete: 'off' }), cityI = inp('city', t('cityHint'), { list: 'cities' });
@@ -167,7 +166,7 @@ async function newView() {
     msg.replaceChildren();
     if (!(draft.name || '').trim() || (draft.phone || '').replace(/\D/g, '').length < 10 || !(+draft.amount > 0) || !(draft.city || '').trim()) { msg.append(h('div', { class: 'err' }, 'Please fill name, a valid 10-digit mobile, city and amount.')); return; }
     btn.disabled = true;
-    const payload = { name: draft.name, phone: draft.phone, city: draft.city, amount: +draft.amount, type: draft.type, purpose: draft.purpose, mode: draft.mode, optIn: draft.optIn, notes: draft.notes || '', clientRef: crypto.randomUUID() };
+    const payload = { name: draft.name, phone: draft.phone, city: draft.city, amount: +draft.amount, type: draft.type, mode: draft.mode, optIn: draft.optIn, notes: draft.notes || '', clientRef: crypto.randomUUID() };
     try {
       const r = await api('POST', '/api/donations', payload);
       draft = {}; render(); showReceipt(r.donation, true);
@@ -179,28 +178,30 @@ async function newView() {
   }
   return h('div', {}, h('h2', {}, t('newDon')), h('div', { class: 'card' }, h('datalist', { id: 'cities' }, cities.map(c => h('option', { value: c }))),
     h('label', {}, t('phone')), phoneI, h('label', {}, t('donorName')), nameI, h('label', {}, t('city')), cityI, h('label', {}, t('amount')), amtI,
-    chips(t('type'), S.types, 'type', tl), chips(t('purpose'), PURPOSES, 'purpose'), chips(t('mode'), S.modes, 'mode'),
+    chips(t('type'), S.types, 'type', tl), chips(t('mode'), S.modes, 'mode'),
     h('label', { style: 'display:flex;gap:10px;align-items:center;font-weight:400;margin-top:16px' }, h('input', { type: 'checkbox', style: 'width:24px;min-height:24px', checked: draft.optIn, onchange: e => { draft.optIn = e.target.checked; } }), t('optIn')),
     msg, btn));
 }
 
 /* ================= receipt ================= */
 const kv = (a, b) => h('div', { class: 'kv' }, h('span', {}, a), h('span', {}, b));
-const receiptText = d => [S.settings.orgName, 'Receipt No: ' + d.receiptNo, 'Date: ' + fdate(d.createdAt), 'Received from: ' + d.name, 'Amount: ' + fmt(d.amount) + ' (' + words(d.amount) + ' rupees only)', 'Type: ' + d.type, 'Purpose: ' + d.purpose, 'Mode: ' + d.mode, 'Collected by: ' + d.repName + ' (' + d.centre + ')', d.link].join('\n');
+const receiptText = d => [S.settings.orgName, 'Receipt No: ' + d.receiptNo, 'Date: ' + fdate(d.createdAt), 'Received from: ' + d.name, 'Amount: ' + fmt(d.amount) + ' (' + words(d.amount) + ' rupees only)', 'Type: ' + d.type, 'Mode: ' + d.mode, 'Collected by: ' + d.repName + ' (' + d.centre + ')', d.link].join('\n');
 function showReceipt(d, fresh) {
   const s = S.settings;
   const card = h('div', { class: 'receipt' }, h('h3', {}, s.orgName), s.regLine && h('p', { class: 'center sm mut', style: 'margin:0' }, s.regLine), s.address && h('p', { class: 'center sm mut', style: 'margin:0 0 6px' }, s.address),
     d.status === 'cancelled' && h('div', { class: 'err center' }, t('cancelled') + (d.cancelReason ? ': ' + d.cancelReason : '')),
-    kv(t('noReceipt'), d.receiptNo), kv(t('date'), fdate(d.createdAt)), kv(t('received'), d.name), kv(t('phone'), '+' + d.phone), kv(t('city'), d.city), kv(t('type'), tl(d.type)), kv(t('purpose'), d.purpose), kv(t('mode'), d.mode), kv(t('by'), d.repName + ' (' + d.centre + ')'),
+    kv(t('noReceipt'), d.receiptNo), kv(t('date'), fdate(d.createdAt)), kv(t('received'), d.name), kv(t('phone'), '+' + d.phone), kv(t('city'), d.city), kv(t('type'), tl(d.type)), kv(t('mode'), d.mode), kv(t('by'), d.repName + ' (' + d.centre + ')'),
     h('div', { class: 'big' }, fmt(d.amount)), h('p', { class: 'center sm mut', style: 'margin:2px 0 0' }, 'Rupees ' + words(d.amount) + ' only'));
   const waBox = h('div');
   const drawWa = x => {
     waBox.replaceChildren();
-    if (S.whatsappApi && x.waStatus !== 'none') {
-      if (x.waStatus === 'sent') waBox.append(h('div', { class: 'ok' }, '✔ ' + t('waAuto')));
-      else if (x.waStatus === 'sending') waBox.append(h('div', { class: 'ok' }, t('waQueued')));
-      else if (x.waStatus === 'failed') waBox.append(h('div', { class: 'err' }, t('waFail') + (x.waError ? ': ' + x.waError : '')), h('button', { class: 'btn alt', onclick: async () => { try { await api('POST', '/api/donations/' + x.id + '/resend'); x.waStatus = 'sent'; drawWa(x); } catch (e) { toast(e.message); } } }, t('resend')));
-    }
+    const resend = h('button', { class: 'btn alt', onclick: async () => { try { await api('POST', '/api/donations/' + x.id + '/resend'); x.waStatus = 'sent'; drawWa(x); } catch (e) { toast(e.message); } } }, t('resend'));
+    if (!S.whatsappApi || x.waStatus === 'none') return;
+    if (x.waStatus === 'sending') waBox.append(h('div', { class: 'ok' }, '⏳ ' + t('waQueued')));
+    else if (x.waStatus === 'sent') waBox.append(h('div', { class: 'ok' }, '✔ ' + t('waAuto')));
+    else if (x.waStatus === 'delivered') waBox.append(h('div', { class: 'ok' }, '✔✔ ' + t('waDelivered')));
+    else if (x.waStatus === 'read') waBox.append(h('div', { class: 'ok' }, '✔✔ ' + t('waRead')));
+    else if (x.waStatus === 'failed') waBox.append(h('div', { class: 'err' }, t('waFail') + (x.waError ? ': ' + x.waError : '')), resend);
   };
   drawWa(d);
   modal([fresh && h('div', { class: 'ok' }, '✔ ' + t('saved') + ' · ' + d.receiptNo), h('h2', { style: 'margin-top:12px' }, t('receipt')), card, waBox,
@@ -241,7 +242,7 @@ async function dashView() {
   return h('div', {}, h('h2', {}, isAdmin() ? t('dash') : t('mine')), h('div', { class: 'chips', style: 'margin-bottom:12px' }, ['today', 'month', 'year', 'all'].map(r => h('button', { class: 'chip' + (S.range === r ? ' on' : ''), onclick: () => { S.range = r; render(); } }, t(r)))),
     h('div', { class: 'stats' }, stat(t('total'), fmt(st.total)), stat(t('count'), st.count), stat(t('zakatTotal'), fmt(st.zakat)), stat(t('collected'), fmt(st.cash))),
     isAdmin() && h('div', { class: 'card' }, h('h3', {}, t('byRep')), bars(st.byRep, st.total)),
-    h('div', { class: 'card' }, h('h3', {}, t('byType')), bars(st.byType, st.total, tl)), h('div', { class: 'card' }, h('h3', {}, t('byPurpose')), bars(st.byPurpose, st.total)),
+    h('div', { class: 'card' }, h('h3', {}, t('byType')), bars(st.byType, st.total, tl)),
     h('div', { class: 'card' }, h('h3', {}, t('byMode')), bars(st.byMode, st.total)), h('div', { class: 'card' }, h('h3', {}, t('cash')), cashTbl));
 }
 
@@ -293,15 +294,23 @@ async function msgView() {
 }
 
 /* ================= settings ================= */
+function waCard(st) {
+  const ph = h('input', { type: 'tel', inputmode: 'tel', placeholder: t('waTestHint') }), msg = h('div');
+  return h('div', { class: 'card' }, h('h3', {}, 'WhatsApp'),
+    st.whatsappApi ? h('div', { class: 'ok', style: 'margin-top:0' }, '✔ Connected. Every new donation sends the receipt to the donor automatically.')
+      : h('div', { class: 'err', style: 'margin-top:0' }, 'Not connected yet. The app uses tap-to-send. See README section 3 to turn on automatic sending.'),
+    st.whatsappApi && [h('label', {}, t('waTest')), ph, msg, h('button', { class: 'btn alt', onclick: async () => { msg.replaceChildren(); try { await api('POST', '/api/whatsapp/test', { phone: ph.value }); msg.append(h('div', { class: 'ok' }, '✔ Sent. Check that phone.')); } catch (e) { msg.append(h('div', { class: 'err' }, e.message)); } } }, t('waTest'))],
+    h('p', { class: 'note' }, t('waWebhook') + ': ' + (st.webhookReady ? 'ready. In Meta set the callback URL to ' + st.webhookUrl : 'set WHATSAPP_VERIFY_TOKEN and WHATSAPP_APP_SECRET to see Delivered / Read ticks here.')));
+}
 async function setView() {
   const st = await api('GET', '/api/settings'); const f = {};
   const fld = (k, lab, tag) => [h('label', {}, lab), f[k] = h(tag || 'input', { value: st[k] || '', rows: tag === 'textarea' ? 4 : null })];
   const op = h('input', { type: 'password', placeholder: t('oldPass') }), np = h('input', { type: 'password', placeholder: t('pass2') });
   const dl = (href, label) => h('a', { class: 'btn alt', href, download: '' }, '📄 ' + label);
   return h('div', {}, h('h2', {}, t('exportT')), h('div', { class: 'card' }, dl('/api/export/donations', 'Donations.xlsx'), dl('/api/export/donors', 'Donors.xlsx'), dl('/api/export/team', 'Representatives.xlsx')),
-    h('h2', {}, t('settings')), h('div', { class: 'card' }, fld('orgName', t('orgName')), fld('regLine', t('regLine')), fld('address', t('address')), fld('cc', t('cc')), fld('tpl', t('tpl') + ' ({name} {amount} {type} {mode} {purpose} {receipt} {org})', 'textarea'),
-      h('p', { class: 'note' }, 'WhatsApp API: ' + (st.whatsappApi ? 'connected (automatic thank-you is ON)' : 'not connected (tap-to-send mode)')),
+    h('h2', {}, t('settings')), h('div', { class: 'card' }, fld('orgName', t('orgName')), fld('regLine', t('regLine')), fld('address', t('address')), fld('cc', t('cc')), fld('tpl', t('tpl') + ' ({name} {amount} {type} {mode} {receipt} {org})', 'textarea'),
       h('button', { class: 'btn', onclick: async () => { try { await api('PUT', '/api/settings', { orgName: f.orgName.value, regLine: f.regLine.value, address: f.address.value, cc: f.cc.value, tpl: f.tpl.value }); S.settings = { ...S.settings, orgName: f.orgName.value || S.settings.orgName }; toast(t('saved')); } catch (e) { toast(e.message); } } }, t('save'))),
+    waCard(st),
     h('div', { class: 'card' }, h('h3', {}, t('myPass')), op, h('div', { style: 'height:8px' }), np, h('button', { class: 'btn alt', onclick: async () => { try { await api('POST', '/api/password', { oldPassword: op.value, newPassword: np.value }); op.value = np.value = ''; toast(t('saved')); } catch (e) { toast(e.message); } } }, t('save'))));
 }
 
