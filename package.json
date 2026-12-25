@@ -6,7 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/smoke.js && node test/whatsapp.js",
+    "test": "node test/smoke.js && node test/whatsapp.js && node test/consent.js && node test/queue.js",
     "backup": "node scripts/backup.js"
   },
   "engines": {

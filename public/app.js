@@ -13,7 +13,9 @@ allCities:'All cities',allTypes:'All types',send:'Send',sent:'Sent',copyNums:'Co
 tpl:'WhatsApp thank-you text',save:'Save',saved:'Saved',cancelled:'CANCELLED',by:'Collected by',received:'Received from',date:'Date',noReceipt:'Receipt no.',filterAll:'All',pass2:'New password',
 mine:'My collection',cashNote:'Cash collected means entries paid in cash. Record each time a representative hands cash to the office.',exportT:'Download to Excel',myPass:'Change my password',oldPass:'Current password',
 autoSend:'Send automatically to all',autoNote:'Uses your approved WhatsApp template. Only donors who agreed will receive it.',offline:'Saved on this phone. It will upload when you are online.',pendingUp:'waiting to upload',
-waAuto:'Receipt and thank-you sent to the donor on WhatsApp',waDelivered:'Delivered to the donor’s WhatsApp',waRead:'Donor has read it',waTest:'Send a test message',waTestHint:'Mobile number to test with',waWebhook:'Delivery tracking (optional)',waFail:'Automatic WhatsApp failed',resend:'Try again',waQueued:'Sending thank-you…'};
+waAuto:'Receipt and thank-you sent to the donor on WhatsApp',waDelivered:'Delivered to the donor’s WhatsApp',waRead:'Donor has read it',waTest:'Send a test message',waTestHint:'Mobile number to test with',waWebhook:'Delivery tracking (optional)',waFail:'Automatic WhatsApp failed',resend:'Try again',waQueued:'Sending thank-you…',
+rejected:'need review',rejTitle:'Entries the server did not accept',rejHint:'These could not be saved, usually because a field was invalid. Re-enter them if they are real donations, or discard them.',discard:'Discard',
+optOutNote:'This donor asked not to receive WhatsApp messages. Tick the box only if they have agreed again.',recordConsent:'Record consent'};
 const UR = {repCol:'نمائندہ',signIn:'لاگ ان',loginId:'لاگ ان آئی ڈی',password:'پاس ورڈ',signOut:'باہر نکلیں',newDon:'نیا عطیہ',donations:'عطیات',dash:'ڈیش بورڈ',team:'ٹیم',donors:'ڈونرز',msg:'پیغام',more:'مزید',
 donorName:'ڈونر کا نام',phone:'موبائل نمبر',city:'شہر / علاقہ',cityHint:'مثلاً علی گڑھ، دہلی',amount:'رقم (₹)',type:'قسم',mode:'ادائیگی کا طریقہ',
 saveMake:'محفوظ کریں اور رسید بنائیں',optIn:'ڈونر واٹس ایپ پیغامات لینے پر راضی ہے',receipt:'رسید',sendWA:'واٹس ایپ پر شکریہ بھیجیں',copyText:'رسید کا متن کاپی کریں',openReceipt:'پرنٹ والی رسید کھولیں',close:'بند کریں',
@@ -62,31 +64,33 @@ const waLink = (phone, text) => 'https://wa.me/' + phone + '?text=' + encodeURIC
 function debounce(fn, ms) { let x; return (...a) => { clearTimeout(x); x = setTimeout(() => fn(...a), ms); }; }
 
 /* ================= API ================= */
-class NetErr extends Error {}
+class NetErr extends Error { constructor(m) { super(m); this.network = true; } }
 async function api(method, url, body) {
   let r;
   try { r = await fetch(url, { method, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'donation-app' }, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' }); }
   catch (e) { throw new NetErr('No internet connection'); }
   const data = await r.json().catch(() => ({}));
-  if (r.status === 401 && S.me) { S.me = null; boot(); throw new Error('Please sign in'); }
-  if (!r.ok) throw new Error(data.error || 'Something went wrong');
+  if (r.status === 401 && S.me) { S.me = null; boot(); throw Object.assign(new Error('Please sign in'), { status: 401 }); }
+  if (!r.ok) throw Object.assign(new Error(data.error || 'Something went wrong'), { status: r.status });
   return data;
 }
 
 /* ================= offline queue ================= */
-const QKEY = 'pending-donations';
-const getQ = () => { try { return JSON.parse(localStorage.getItem(QKEY) || '[]'); } catch (e) { return []; } };
-const setQ = q => { try { localStorage.setItem(QKEY, JSON.stringify(q)); } catch (e) {} };
+// Per-representative queue (see public/queue.js). Storage failures are ignored, as before.
+const Q = DonationQueue.createQueue({
+  getItem: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  setItem: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
+  removeItem: k => { try { localStorage.removeItem(k); } catch (e) {} }
+});
 let flushing = false;
 async function flushQueue() {
   if (flushing || !S.me) return; flushing = true;
-  try {
-    let q = getQ();
-    while (q.length) {
-      try { await api('POST', '/api/donations', q[0]); q.shift(); setQ(q); toast('Uploaded ✔'); }
-      catch (e) { if (e instanceof NetErr) break; q.shift(); setQ(q); }   // server rejected it: drop it so it cannot block the queue
-    }
-  } finally { flushing = false; render(); }
+  let res;
+  try { res = await Q.flush(S.me.id, p => api('POST', '/api/donations', p)); }
+  finally { flushing = false; }
+  if (res.uploaded) toast(res.uploaded + ' uploaded ✔');
+  if (res.rejected.length) toast(res.rejected.length + ' ' + t('rejected') + ' · ' + res.rejected[0]);
+  render();
 }
 window.addEventListener('online', flushQueue);
 
@@ -99,6 +103,7 @@ async function boot() {
     const st = await api('GET', '/api/state');
     Object.assign(S, { me: st.me, settings: st.settings, needsSetup: st.needsSetup, whatsappApi: st.whatsappApi, types: st.types, modes: st.modes });
   } catch (e) { $('#app').replaceChildren(h('div', { class: 'login' }, h('div', { class: 'err' }, e.message), h('button', { class: 'btn', onclick: boot }, 'Retry'))); return; }
+  if (S.me) Q.adoptLegacy(S.me.id);
   render(); if (S.me) flushQueue();
 }
 const isAdmin = () => S.me && S.me.role === 'admin';
@@ -112,9 +117,11 @@ function render() {
   if (!S.me) return app.append(loginView());
   const nav = navItems(); if (!nav.some(n => n[0] === S.view)) S.view = 'new';
   const main = h('main', {});
-  const pend = getQ().length;
+  const pend = Q.count(S.me.id), rej = Q.rejected(S.me.id).length;
   app.append(
-    h('header', { class: 'top' }, h('div', { class: 't' }, h('b', {}, S.settings.orgName), h('small', {}, S.me.name + ' · ' + S.me.centre + (isAdmin() ? ' · Admin' : '') + (pend ? '' : ''), pend ? h('span', { class: 'pill' }, pend + ' ' + t('pendingUp')) : null)),
+    h('header', { class: 'top' }, h('div', { class: 't' }, h('b', {}, S.settings.orgName), h('small', {}, S.me.name + ' · ' + S.me.centre + (isAdmin() ? ' · Admin' : ''),
+      pend ? h('span', { class: 'pill' }, pend + ' ' + t('pendingUp')) : null,
+      rej ? h('span', { class: 'pill warn', onclick: showRejected }, rej + ' ' + t('rejected')) : null)),
       h('button', { onclick: setLang }, t('language')), h('button', { onclick: async () => { await api('POST', '/api/logout').catch(() => {}); S.me = null; draft = {}; render(); } }, t('signOut'))),
     main,
     h('nav', { class: 'bar' }, nav.map(([k, ic, lab]) => h('button', { class: S.view === k ? 'on' : '', onclick: () => { S.view = k; q = ''; qType = ''; render(); window.scrollTo(0, 0); } }, h('span', { class: 'i' }, ic), lab))));
@@ -144,6 +151,14 @@ function setupView() {
 function modal(content) { $('#modal').replaceChildren(h('div', { class: 'overlay', onclick: e => { if (e.target.classList.contains('overlay')) closeModal(); } }, h('div', { class: 'sheet' }, content))); }
 function closeModal() { $('#modal').replaceChildren(); }
 
+// Entries the server refused. Nothing is deleted until the representative discards it.
+function showRejected() {
+  const rows = Q.rejected(S.me.id).map((r, i) => h('div', { class: 'item', style: 'cursor:default;flex-wrap:wrap' },
+    h('div', { class: 'm' }, h('b', {}, r.payload.name), h('small', {}, fmt(r.payload.amount) + ' · ' + r.payload.type + ' · ' + r.error)),
+    h('button', { class: 'btn sm red', onclick: () => { Q.discardRejected(S.me.id, i); closeModal(); render(); if (Q.rejected(S.me.id).length) showRejected(); } }, t('discard'))));
+  modal([h('h2', {}, t('rejTitle')), h('p', { class: 'mut' }, t('rejHint')), ...rows, h('button', { class: 'btn ghost', onclick: closeModal }, t('close'))]);
+}
+
 /* ================= new donation ================= */
 function chips(label, opts, key, labelFn) {
   const wrap = h('div', { class: 'chips' });
@@ -158,9 +173,11 @@ async function newView() {
   const phoneI = inp('phone', '', { type: 'tel', inputmode: 'tel', autocomplete: 'off', onblur: async e => {
     if (e.target.value.replace(/\D/g, '').length < 10) return;
     const d = await api('GET', '/api/donors/lookup?phone=' + encodeURIComponent(e.target.value)).catch(() => null);
-    if (d) { draft.name = d.name; draft.city = d.city; nameI.value = d.name; cityI.value = d.city; }
+    if (d) { draft.name = d.name; draft.city = d.city; draft.optIn = d.optIn; nameI.value = d.name; cityI.value = d.city; optBox.checked = d.optIn; optNote.textContent = d.optIn ? '' : t('optOutNote'); }
   } });
   const amtI = inp('amount', '', { type: 'number', inputmode: 'numeric', min: '1' });
+  const optBox = h('input', { type: 'checkbox', style: 'width:24px;min-height:24px', checked: draft.optIn, onchange: e => { draft.optIn = e.target.checked; } });
+  const optNote = h('p', { class: 'note', style: 'margin:6px 0 0' }, draft.optIn === false ? t('optOutNote') : '');
   const msg = h('div'), btn = h('button', { class: 'btn', onclick: submit }, '✔ ' + t('saveMake'));
   async function submit() {
     msg.replaceChildren();
@@ -172,14 +189,14 @@ async function newView() {
       draft = {}; render(); showReceipt(r.donation, true);
     } catch (e) {
       btn.disabled = false;
-      if (e instanceof NetErr) { const qq = getQ(); qq.push(payload); setQ(qq); draft = {}; render(); toast(t('offline')); }
+      if (e instanceof NetErr) { Q.add(S.me.id, payload); draft = {}; render(); toast(t('offline')); }
       else msg.append(h('div', { class: 'err' }, e.message));
     }
   }
   return h('div', {}, h('h2', {}, t('newDon')), h('div', { class: 'card' }, h('datalist', { id: 'cities' }, cities.map(c => h('option', { value: c }))),
     h('label', {}, t('phone')), phoneI, h('label', {}, t('donorName')), nameI, h('label', {}, t('city')), cityI, h('label', {}, t('amount')), amtI,
     chips(t('type'), S.types, 'type', tl), chips(t('mode'), S.modes, 'mode'),
-    h('label', { style: 'display:flex;gap:10px;align-items:center;font-weight:400;margin-top:16px' }, h('input', { type: 'checkbox', style: 'width:24px;min-height:24px', checked: draft.optIn, onchange: e => { draft.optIn = e.target.checked; } }), t('optIn')),
+    h('label', { style: 'display:flex;gap:10px;align-items:center;font-weight:400;margin-top:16px' }, optBox, t('optIn')), optNote,
     msg, btn));
 }
 
@@ -270,7 +287,7 @@ function resetDlg(u) {
 async function donorsView() {
   const all = await api('GET', '/api/donors'); const box = h('div', { class: 'card' });
   const draw = () => { const s = q.toLowerCase(); const rows = all.filter(d => !s || (d.name + ' ' + d.phone + ' ' + d.city).toLowerCase().includes(s)).slice(0, 300);
-    box.replaceChildren(...(rows.length ? rows.map(d => h('div', { class: 'item', style: 'cursor:default' }, h('div', { class: 'm' }, h('b', {}, d.name), h('small', {}, '+' + d.phone + ' · ' + d.city + (d.optIn ? '' : ' · no messages'))), h('div', { class: 'a' }, fmt(d.total)))) : [h('p', { class: 'mut center' }, t('none'))])); };
+    box.replaceChildren(...(rows.length ? rows.map(d => h('div', { class: 'item', style: 'cursor:default' }, h('div', { class: 'm' }, h('b', {}, d.name), h('small', {}, '+' + d.phone + ' · ' + d.city + (d.optIn ? '' : ' · no messages'))), h('div', { class: 'a' }, fmt(d.total), isAdmin() && !d.optIn && h('button', { class: 'btn sm alt', onclick: async () => { try { await api('POST', '/api/donors/' + d.phone + '/opt-in'); toast(t('saved')); render(); } catch (e) { toast(e.message); } } }, t('recordConsent'))))) : [h('p', { class: 'mut center' }, t('none'))])); };
   draw(); return h('div', {}, h('h2', {}, t('donors') + ' (' + all.length + ')'), h('div', { class: 'card' }, h('input', { placeholder: t('searchPh'), value: q, oninput: debounce(e => { q = e.target.value; draw(); }, 200) })), box);
 }
 async function msgView() {

@@ -93,6 +93,7 @@ function client() {
   r = await admin('PATCH', `/api/users/${ali.id}`, { active: true, password: 'newpass99' }); r = await rep('POST', '/api/login', { loginId: 'ali', password: 'newpass99' }); ok(r.status === 200, 'password reset works');
   r = await rep('POST', '/api/password', { oldPassword: 'newpass99', newPassword: 'mine5678' }); ok(r.status === 200, 'user changes own password');
 
-  server.close(); fs.rmSync(tmp, { recursive: true, force: true });
+  server.close();
+  try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* Windows keeps the SQLite file locked until exit */ }
   console.log(`\nAll ${passed} checks passed`); process.exit(0);
 })().catch(e => { console.error('\n✘ FAILED:', e.message); process.exit(1); });

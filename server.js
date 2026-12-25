@@ -243,19 +243,22 @@ app.post('/api/donations', (req, res) => {
     if (ex) return res.json({ donation: donationOut(ex, req, s), duplicate: true, whatsappApi: wa.configured() });
   }
   const optIn = b.optIn === false ? 0 : 1, now = Date.now();
-  const id = db.transaction(() => {
+  const { id, consent } = db.transaction(() => {
     const u = db.prepare('SELECT next_no, code FROM users WHERE id = ?').get(req.user.id);
     db.prepare('UPDATE users SET next_no = next_no + 1 WHERE id = ?').run(req.user.id);
     const no = `${u.code}-${String(u.next_no).padStart(4, '0')}`;
+    // Opt-out is sticky: a donor who said no stays opted out until an admin records fresh consent.
     db.prepare(`INSERT INTO donors(phone,name,city,opt_in,created_at,updated_at) VALUES(?,?,?,?,?,?)
-      ON CONFLICT(phone) DO UPDATE SET name=excluded.name, city=excluded.city, opt_in=excluded.opt_in, updated_at=excluded.updated_at`).run(phone, name, city, optIn, now, now);
-    return db.prepare(`INSERT INTO donations(receipt_no,phone,name,city,amount,type,mode,notes,user_id,client_ref,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)`)
+      ON CONFLICT(phone) DO UPDATE SET name=excluded.name, city=excluded.city, opt_in=donors.opt_in AND excluded.opt_in, updated_at=excluded.updated_at`).run(phone, name, city, optIn, now, now);
+    const consent = !!db.prepare('SELECT opt_in FROM donors WHERE phone = ?').get(phone).opt_in;
+    const id = db.prepare(`INSERT INTO donations(receipt_no,phone,name,city,amount,type,mode,notes,user_id,client_ref,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)`)
       .run(no, phone, name, city, amount, b.type, b.mode, notes, req.user.id, clientRef, now).lastInsertRowid;
+    return { id, consent };
   })();
   const d = db.prepare(DON_SELECT + ' WHERE d.id = ?').get(id);
   audit(req.user.login_id, 'donation', `${d.receipt_no} ${amount}`);
   const out = donationOut(d, req, s);
-  if (wa.configured() && optIn) {
+  if (wa.configured() && consent) {
     db.prepare("UPDATE donations SET wa_status='sending' WHERE id=?").run(id); out.waStatus = 'sending';
     wa.sendThanks(phone, { name, amountText: rupees(amount), type: b.type, mode: b.mode, receiptNo: d.receipt_no, link: out.link })
       .then(mid => db.prepare("UPDATE donations SET wa_status='sent', wa_msg_id=? WHERE id=? AND wa_status IN ('sending','sent')").run(mid, id))
@@ -337,8 +340,15 @@ app.post('/api/handovers', adminOnly, (req, res) => {
 /* ----- donors, settings, broadcast ----- */
 // Lets a representative auto-fill a returning donor (name + city only) and suggests known cities.
 app.get('/api/donors/lookup', (req, res) => {
-  const p = db.prepare('SELECT name, city FROM donors WHERE phone = ?').get(normPhone(req.query.phone, getSettings().cc));
-  res.json(p || null);
+  const p = db.prepare('SELECT name, city, opt_in AS optIn FROM donors WHERE phone = ?').get(normPhone(req.query.phone, getSettings().cc));
+  res.json(p ? { name: p.name, city: p.city, optIn: !!p.optIn } : null);
+});
+// Only an admin can record fresh consent after a donor has opted out. Audited.
+app.post('/api/donors/:phone/opt-in', adminOnly, (req, res) => {
+  const phone = normPhone(req.params.phone, getSettings().cc);
+  const r = db.prepare('UPDATE donors SET opt_in = 1, updated_at = ? WHERE phone = ?').run(Date.now(), phone);
+  if (!r.changes) return bad(res, 'Donor not found', 404);
+  audit(req.user.login_id, 'donor-consent', phone); res.json({ ok: true });
 });
 app.get('/api/cities', (req, res) => res.json(db.prepare('SELECT city FROM donors GROUP BY city ORDER BY COUNT(*) DESC LIMIT 100').all().map(r => r.city)));
 app.get('/api/donors', adminOnly, (req, res) => {

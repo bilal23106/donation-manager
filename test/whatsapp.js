@@ -51,5 +51,5 @@ fake.listen(0, async () => {
     r = await call('GET', '/api/settings'); ok(r.body.whatsappApi === true && r.body.webhookReady === true && r.body.webhookUrl.endsWith('/webhook/whatsapp'), 'settings show connection and webhook details');
     console.log(`\nAll ${passed} WhatsApp checks passed`); process.exitCode = 0;
   } catch (e) { console.error('\n✘ FAILED:', e.message); process.exitCode = 1; }
-  server.close(); fake.close(); fs.rmSync(tmp, { recursive: true, force: true }); setTimeout(() => process.exit(process.exitCode), 100);
+  server.close(); fake.close(); setTimeout(() => { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* Windows keeps the SQLite file locked until exit */ } process.exit(process.exitCode); }, 100);
 });
