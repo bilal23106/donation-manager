@@ -43,7 +43,9 @@ app.use(helmet({
       imgSrc: ["'self'", 'data:'],
       connectSrc: ["'self'"],
       frameAncestors: ["'none'"],
-      formAction: ["'self'"]
+      formAction: ["'self'"],
+      // Off locally so a phone can open http://<PC address>:3000; browsers would otherwise force https.
+      upgradeInsecureRequests: PROD ? [] : null
     }
   }
 }));
