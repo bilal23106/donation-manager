@@ -113,20 +113,24 @@ const DON_SELECT = `SELECT d.*, u.name AS rep_name, u.centre AS centre FROM dona
 
 /* ---------- auth ---------- */
 function issue(res, u, req) {
-  const token = jwt.sign({ uid: u.id, tv: u.token_ver }, SECRET, { expiresIn: '30d' });
+  const token = jwt.sign({ uid: u.id, tv: u.token_ver, jti: crypto.randomUUID() }, SECRET, { expiresIn: '30d' });
   res.cookie('sid', token, { httpOnly: true, sameSite: 'lax', secure: PROD || req.secure, maxAge: 30 * 864e5, path: '/' });
 }
+// Signing out ends that one session on the server (other devices stay signed in).
+const sessionId = p => p.jti || `old:${p.uid}:${p.iat}`;   // sessions issued before jti was added
+function session(req) {
+  let p; try { p = jwt.verify((req.cookies && req.cookies.sid) || '', SECRET); } catch (e) { return null; }
+  if (db.prepare('SELECT 1 FROM revoked_sessions WHERE sid = ?').get(sessionId(p))) return null;
+  const u = db.prepare('SELECT * FROM users WHERE id = ?').get(p.uid);
+  return u && u.active && u.token_ver === p.tv ? { u, p } : null;
+}
 function auth(req, res, next) {
-  const t = req.cookies && req.cookies.sid;
-  if (!t) return bad(res, 'Please sign in', 401);
-  try {
-    const p = jwt.verify(t, SECRET);
-    const u = db.prepare('SELECT * FROM users WHERE id = ?').get(p.uid);
-    if (!u || !u.active || u.token_ver !== p.tv) return bad(res, 'Please sign in', 401);
-    // A representative who has a temporary password can only change it (or sign out) until they do.
-    if (u.must_change && !['/password', '/logout'].includes(req.path)) return res.status(403).json({ error: 'Choose your own password first', code: 'must-change' });
-    req.user = u; next();
-  } catch (e) { return bad(res, 'Please sign in', 401); }
+  const ses = session(req);
+  if (!ses) return bad(res, 'Please sign in', 401);
+  const u = ses.u;
+  // A representative who has a temporary password can only change it (or sign out) until they do.
+  if (u.must_change && !['/password', '/logout'].includes(req.path)) return res.status(403).json({ error: 'Choose your own password first', code: 'must-change' });
+  req.user = u; next();
 }
 const adminOnly = (req, res, next) => (req.user.role === 'admin' ? next() : bad(res, 'Admin only', 403));
 
@@ -145,11 +149,8 @@ app.get('/api/state', (req, res) => {
   const n = db.prepare('SELECT COUNT(*) c FROM users').get().c;
   const s = getSettings();
   const out = { needsSetup: n === 0, settings: { orgName: s.orgName, cc: s.cc }, whatsappApi: wa.configured(), types: TYPES, modes: MODES, me: null };
-  try {
-    const p = jwt.verify(req.cookies.sid || '', SECRET);
-    const u = db.prepare('SELECT * FROM users WHERE id = ?').get(p.uid);
-    if (u && u.active && u.token_ver === p.tv) { out.me = publicUser(u); out.settings = s; }
-  } catch (e) { /* not signed in */ }
+  const ses = session(req);
+  if (ses) { out.me = publicUser(ses.u); out.settings = s; }
   res.json(out);
 });
 
@@ -175,7 +176,15 @@ app.post('/api/login', loginLimiter, (req, res) => {
   if (entry && entry !== u.role) return bad(res, u.role === 'admin' ? 'This is an admin account. Use Admin sign-in.' : 'This is a collector account. Use Collector sign-in.', 403);
   audit(u.login_id, 'login'); issue(res, u, req); res.json({ ok: true });
 });
-app.post('/api/logout', (req, res) => { res.clearCookie('sid', { path: '/' }); res.json({ ok: true }); });
+app.post('/api/logout', (req, res) => {
+  const ses = session(req);
+  if (ses) {
+    db.prepare('DELETE FROM revoked_sessions WHERE expires_at < ?').run(Date.now());   // expired tokens are refused anyway
+    db.prepare('INSERT OR IGNORE INTO revoked_sessions(sid, expires_at) VALUES(?,?)').run(sessionId(ses.p), ses.p.exp * 1000);
+    audit(ses.u.login_id, 'logout');
+  }
+  res.clearCookie('sid', { path: '/' }); res.json({ ok: true });
+});
 
 // Public, unguessable receipt link that goes inside the WhatsApp message.
 app.get('/r/:id/:sig', (req, res) => {
@@ -243,7 +252,13 @@ app.get('/api/donations', (req, res) => {
   if (TYPES.includes(req.query.type)) { where.push('d.type = ?'); args.push(req.query.type); }
   const q = str(String(req.query.q || ''), 60).toLowerCase();
   if (q) { where.push("(lower(d.name) LIKE ? OR d.phone LIKE ? OR lower(d.receipt_no) LIKE ? OR lower(d.city) LIKE ?)"); const l = `%${q}%`; args.push(l, l, l, l); }
-  const rows = db.prepare(`${DON_SELECT} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY d.created_at DESC LIMIT 300`).all(...args);
+  // Paging: ?limit=100, then ?before=<createdAt>_<id> of the last row. New entries arriving meanwhile cannot shift the pages.
+  if (req.query.before !== undefined) {
+    const m = /^(\d{1,15})_(\d{1,15})$/.exec(String(req.query.before)); if (!m) return bad(res, 'Bad page');
+    where.push('(d.created_at, d.id) < (?, ?)'); args.push(+m[1], +m[2]);
+  }
+  const limit = Math.min(300, Math.max(1, parseInt(req.query.limit, 10) || 300));
+  const rows = db.prepare(`${DON_SELECT} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY d.created_at DESC, d.id DESC LIMIT ?`).all(...args, limit);
   res.json(rows.map(d => donationOut(d, req, s)));
 });
 
