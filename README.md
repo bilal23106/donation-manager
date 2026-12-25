@@ -83,7 +83,7 @@ A message the API accepts shows as "sent"; delivery receipts are not tracked in 
 
 All data is in the file `data/donations.db` (or wherever `DB_PATH` points).
 
-    npm run backup              # writes a safe copy into ./backups (keeps the newest 30)
+    npm run backup              # writes a safe copy into a backups folder next to the database (keeps the newest 30)
     # daily at 2 am:  0 2 * * *  cd /path/to/app && npm run backup
 
 Copy the backups off the server regularly (another cloud drive or your own computer). Test a restore once.

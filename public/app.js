@@ -14,6 +14,7 @@ tpl:'WhatsApp thank-you text',save:'Save',saved:'Saved',cancelled:'CANCELLED',by
 mine:'My collection',cashNote:'Cash collected means entries paid in cash. Record each time a representative hands cash to the office.',exportT:'Download to Excel',myPass:'Change my password',oldPass:'Current password',
 autoSend:'Send automatically to all',autoNote:'Uses your approved WhatsApp template. Only donors who agreed will receive it.',offline:'Saved on this phone. It will upload when you are online.',pendingUp:'waiting to upload',
 waAuto:'Receipt and thank-you sent to the donor on WhatsApp',waDelivered:'Delivered to the donor’s WhatsApp',waRead:'Donor has read it',waTest:'Send a test message',waTestHint:'Mobile number to test with',waWebhook:'Delivery tracking (optional)',waFail:'Automatic WhatsApp failed',resend:'Try again',waQueued:'Sending thank-you…',
+offlineStart:'No internet connection. Open the app again when you are online.',offlineMode:'Offline. Donations you record are saved on this phone and sent when you are back online.',
 homeTag:'Donation receipts and thank-you messages',homeWhat:'What you can do',feat1:'Record a donation and print a receipt',feat2:'Send the donor a thank-you on WhatsApp',feat3:'See totals and export to Excel',navHome:'Home',profile:'Profile',profileHint:'Sign in as:',adminEntry:'Admin',adminEntryHint:'Team, totals, exports and settings',collectorEntry:'Collector',collectorEntryHint:'Record donations and receipts',
 adminSignIn:'Admin sign-in',collectorSignIn:'Collector sign-in',loginIdAdmin:'Login ID',back:'Back',installApp:'Install app',iosInstall:'On iPhone: tap Share, then “Add to Home Screen”.',
 email:'Email address',emailNote:'A password is created automatically and emailed to this address. The representative chooses their own password at first sign-in.',loginHint:'Email or login ID',
@@ -75,7 +76,7 @@ async function api(method, url, body) {
   try { r = await fetch(url, { method, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'donation-app' }, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' }); }
   catch (e) { throw new NetErr('No internet connection'); }
   const data = await r.json().catch(() => ({}));
-  if (r.status === 401 && S.me) { S.me = null; boot(); throw Object.assign(new Error('Please sign in'), { status: 401 }); }
+  if (r.status === 401 && S.me) { S.me = null; forgetState(); boot(); throw Object.assign(new Error('Please sign in'), { status: 401 }); }
   if (!r.ok) throw Object.assign(new Error(data.error || 'Something went wrong'), { status: r.status });
   return data;
 }
@@ -103,11 +104,24 @@ window.addEventListener('online', flushQueue);
 const S = { me: null, settings: {}, needsSetup: false, whatsappApi: false, types: [], modes: [], view: 'new', range: 'month' };
 let draft = {}, q = '', qType = '', bf = { city: '', type: '', optIn: true, msg: '' }, sent = new Set();
 
+// Last known sign-in and settings, so a collector with no signal still gets the app and can record donations.
+// Cleared on sign-out and when the session ends.
+const SKEY = 'app-state';
+const saveState = st => { try { localStorage.setItem(SKEY, JSON.stringify(st)); } catch (e) {} };
+const loadState = () => { try { return JSON.parse(localStorage.getItem(SKEY) || 'null'); } catch (e) { return null; } };
+const forgetState = () => { try { localStorage.removeItem(SKEY); } catch (e) {} };
+
 async function boot() {
   try {
     const st = await api('GET', '/api/state');
     Object.assign(S, { me: st.me, settings: st.settings, needsSetup: st.needsSetup, whatsappApi: st.whatsappApi, types: st.types, modes: st.modes });
-  } catch (e) { $('#app').replaceChildren(h('div', { class: 'login' }, h('div', { class: 'err' }, e.message), h('button', { class: 'btn', onclick: boot }, 'Retry'))); return; }
+    if (S.me) saveState({ me: S.me, settings: S.settings, whatsappApi: S.whatsappApi, types: S.types, modes: S.modes }); else forgetState();
+  } catch (e) {
+    const cached = e instanceof NetErr ? loadState() : null;
+    if (!cached || !cached.me) { $('#app').replaceChildren(h('div', { class: 'login' }, h('div', { class: 'err' }, e.message), h('p', { class: 'center mut' }, t('offlineStart')), h('button', { class: 'btn', onclick: boot }, 'Retry'))); return; }
+    Object.assign(S, { ...cached, needsSetup: false });
+    toast(t('offlineMode'));
+  }
   if (S.me) Q.adoptLegacy(S.me.id);
   render(); if (S.me) flushQueue();
 }
@@ -128,7 +142,7 @@ function render() {
     h('header', { class: 'top' }, h('div', { class: 't' }, h('b', {}, S.settings.orgName), h('small', {}, S.me.name + ' · ' + S.me.centre + (isAdmin() ? ' · Admin' : ''),
       pend ? h('span', { class: 'pill' }, pend + ' ' + t('pendingUp')) : null,
       rej ? h('span', { class: 'pill warn', onclick: showRejected }, rej + ' ' + t('rejected')) : null)),
-      h('button', { onclick: setLang }, t('language')), h('button', { onclick: async () => { await api('POST', '/api/logout').catch(() => {}); S.me = null; entry = null; guestTab = 'home'; draft = {}; render(); } }, t('signOut'))),
+      h('button', { onclick: setLang }, t('language')), h('button', { onclick: async () => { await api('POST', '/api/logout').catch(() => {}); S.me = null; forgetState(); entry = null; guestTab = 'home'; draft = {}; render(); } }, t('signOut'))),
     main,
     h('nav', { class: 'bar' }, nav.map(([k, ic, lab]) => h('button', { class: S.view === k ? 'on' : '', onclick: () => { S.view = k; q = ''; qType = ''; render(); window.scrollTo(0, 0); } }, h('span', { class: 'i' }, ic), lab))));
   main.append(h('p', { class: 'mut center' }, t('loading')));
@@ -331,7 +345,7 @@ function mustChangeView() {
   const save = async () => { msg.replaceChildren(); try { await api('POST', '/api/password', { oldPassword: op.value, newPassword: np.value }); S.me = { ...S.me, mustChange: false }; toast(t('saved')); render(); } catch (e) { msg.append(h('div', { class: 'err' }, e.message)); } };
   return h('div', { class: 'login' }, h('div', { class: 'logo' }, '🤲'), h('h2', { class: 'center' }, t('mustTitle')), h('p', { class: 'center mut' }, t('mustInfo')),
     h('div', { class: 'card' }, h('label', {}, t('tempPass')), op, h('label', {}, t('pass2')), np, msg, h('button', { class: 'btn', onclick: save }, t('save')),
-      h('button', { class: 'btn ghost', onclick: async () => { await api('POST', '/api/logout').catch(() => {}); S.me = null; entry = null; guestTab = 'home'; render(); } }, t('signOut'))));
+      h('button', { class: 'btn ghost', onclick: async () => { await api('POST', '/api/logout').catch(() => {}); S.me = null; forgetState(); entry = null; guestTab = 'home'; render(); } }, t('signOut'))));
 }
 
 /* ================= donors & message ================= */

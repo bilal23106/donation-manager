@@ -153,7 +153,7 @@ app.get('/api/state', (req, res) => {
 
 app.post('/api/setup', loginLimiter, (req, res) => {
   if (db.prepare('SELECT COUNT(*) c FROM users').get().c > 0) return bad(res, 'Already set up', 403);
-  const name = str(req.body.name), loginId = str(req.body.loginId, 40).toLowerCase().replace(/[^a-z0-9_.-]/g, ''), pw = String(req.body.password || '');
+  const name = str(req.body.name), loginId = str(req.body.loginId, 120).toLowerCase().replace(/[^a-z0-9_.@+-]/g, ''), pw = String(req.body.password || '');
   if (!name || !loginId || pw.length < 8) return bad(res, 'Name, login ID and a password of 8+ characters are required');
   const r = db.prepare('INSERT INTO users(login_id,name,centre,code,role,pass_hash,created_at) VALUES(?,?,?,?,?,?,?)')
     .run(loginId, name, 'Head office', 'AD', 'admin', bcrypt.hashSync(pw, 11), Date.now());

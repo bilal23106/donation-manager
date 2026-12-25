@@ -26,7 +26,9 @@ function client(base) {
   const admin = client(base), rep = client(base);
   try {
     console.log('Adding a representative by email');
-    await admin('POST', '/api/setup', { name: 'Admin', loginId: 'admin', password: 'longenough1' });
+    // An email-style admin login ID must keep its "@" (the setup used to strip it).
+    await admin('POST', '/api/setup', { name: 'Admin', loginId: 'Admin.Office@Example.org', password: 'longenough1' });
+    const adminId = 'admin.office@example.org';
     let r = await admin('POST', '/api/users', { name: 'Ali Khan', centre: 'Aligarh', email: 'Ali@Example.org' });
     ok(r.status === 200 && r.body.emailed === true && r.body.tempPassword === undefined, 'admin adds a representative by email; the password is emailed, not shown');
     ok(mails.length === 1 && mails[0].to === 'ali@example.org', 'the password email goes to the representative\'s address');
@@ -72,8 +74,8 @@ function client(base) {
     const zaid = (await admin('GET', '/api/users')).body.find(u => u.loginId === 'zaid@example.org');
     r = await rep('POST', '/api/login', { loginId: 'zaid@example.org', password: zaidPw, role: 'admin' }); ok(r.status === 403, 'a collector account cannot sign in through the Admin entry');
     r = await rep('POST', '/api/login', { loginId: 'zaid@example.org', password: zaidPw, role: 'rep' }); ok(r.status === 200, 'a collector signs in through the Collector entry');
-    r = await rep('POST', '/api/login', { loginId: 'admin', password: 'longenough1', role: 'rep' }); ok(r.status === 403, 'an admin account cannot sign in through the Collector entry');
-    r = await rep('POST', '/api/login', { loginId: 'admin', password: 'longenough1', role: 'admin' }); ok(r.status === 200, 'admin signs in through the Admin entry');
+    r = await rep('POST', '/api/login', { loginId: adminId, password: 'longenough1', role: 'rep' }); ok(r.status === 403, 'an admin account cannot sign in through the Collector entry');
+    r = await rep('POST', '/api/login', { loginId: adminId, password: 'longenough1', role: 'admin' }); ok(r.status === 200, 'admin signs in through the Admin entry with an email-style login ID');
     r = await rep('POST', '/api/login', { loginId: 'zaid@example.org', password: 'wrong-pass', role: 'admin' }); ok(r.status === 401, 'a wrong password still gets the plain "wrong" message, not a role hint');
     ok(zaid && zaid.role === 'rep', 'collector accounts are role rep');
 
