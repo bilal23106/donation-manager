@@ -13,7 +13,7 @@ allCities:'All cities',allTypes:'All types',send:'Send',sent:'Sent',copyNums:'Co
 tpl:'WhatsApp thank-you text',save:'Save',saved:'Saved',cancelled:'CANCELLED',by:'Collected by',received:'Received from',date:'Date',noReceipt:'Receipt no.',filterAll:'All',pass2:'New password',
 mine:'My collection',cashNote:'Cash collected means entries paid in cash. Record each time a representative hands cash to the office.',exportT:'Download to Excel',myPass:'Change my password',oldPass:'Current password',
 autoSend:'Send automatically to all',autoNote:'Uses your approved WhatsApp template. Only donors who agreed will receive it.',offline:'Saved on this phone. It will upload when you are online.',pendingUp:'waiting to upload',
-waAuto:'Receipt and thank-you sent to the donor on WhatsApp',waDelivered:'Delivered to the donor’s WhatsApp',waRead:'Donor has read it',waTest:'Send a test message',waTestHint:'Mobile number to test with',waWebhook:'Delivery tracking (optional)',waFail:'Automatic WhatsApp failed',resend:'Try again',waQueued:'Sending thank-you…'};
+homeNav:'Home',hWelcome:'Assalamu alaikum',hHeroT:'Give with sincerity. Make a difference.',hHeroP:'Every donation is recorded, receipted and tracked, so donors can trust where their giving goes.',hRecord:'Record a donation',hTotal:'Total donations',hDonors:'Total donors',hMonth:'Donations this month',hCentres:'Active centres',hMyTotal:'My total collected',hMyCount:'My donations',hPendCash:'Cash to hand over',hQuick:'Quick actions',hRecent:'Recent donations',hSeeAll:'See all',hNoRecent:'No donations recorded yet. Record the first one.',hIssued:'Receipt issued',hCancelled:'Cancelled',hWaSent:'Receipt on WhatsApp',hRead:'Read by donor',hAdd:'Add donation',hAddS:'Record a new gift',hView:'View donations',hViewS:'Search and filter',hDon:'Manage donors',hDonS:'Everyone who gave',hRec:'Generate receipts',hRecS:'Open a donation to print',hCen:'Manage centres',hCenS:'Representatives and centres',hRep:'Reports & analytics',hRepS:'Totals by type and mode',hInspT:'Charity grows',hInspRef:'Qur’an, Surah Al-Baqarah 2:261',hInspP:'The verse likens spending in Allah’s cause to a single grain that grows seven ears, each carrying a hundred grains. A small, sincere gift can grow far beyond what we see.',hFoot:'Jazakumullahu khairan for the work you do.',waAuto:'Receipt and thank-you sent to the donor on WhatsApp',waDelivered:'Delivered to the donor’s WhatsApp',waRead:'Donor has read it',waTest:'Send a test message',waTestHint:'Mobile number to test with',waWebhook:'Delivery tracking (optional)',waFail:'Automatic WhatsApp failed',resend:'Try again',waQueued:'Sending thank-you…'};
 const UR = {repCol:'نمائندہ',signIn:'لاگ ان',loginId:'لاگ ان آئی ڈی',password:'پاس ورڈ',signOut:'باہر نکلیں',newDon:'نیا عطیہ',donations:'عطیات',dash:'ڈیش بورڈ',team:'ٹیم',donors:'ڈونرز',msg:'پیغام',more:'مزید',
 donorName:'ڈونر کا نام',phone:'موبائل نمبر',city:'شہر / علاقہ',cityHint:'مثلاً علی گڑھ، دہلی',amount:'رقم (₹)',type:'قسم',mode:'ادائیگی کا طریقہ',
 saveMake:'محفوظ کریں اور رسید بنائیں',optIn:'ڈونر واٹس ایپ پیغامات لینے پر راضی ہے',receipt:'رسید',sendWA:'واٹس ایپ پر شکریہ بھیجیں',copyText:'رسید کا متن کاپی کریں',openReceipt:'پرنٹ والی رسید کھولیں',close:'بند کریں',
@@ -26,7 +26,7 @@ send:'بھیجیں',sent:'بھیج دیا',copyNums:'سب نمبر کاپی کر
 saved:'محفوظ ہو گیا',cancelled:'منسوخ',by:'وصول کنندہ',received:'وصول از',date:'تاریخ',noReceipt:'رسید نمبر',filterAll:'سب',pass2:'نیا پاس ورڈ',mine:'میری وصولی',
 cashNote:'نقد وصول سے مراد نقد میں ملی رقم ہے۔ نمائندہ جب بھی دفتر کو نقد دے، درج کریں۔',exportT:'ایکسل میں ڈاؤن لوڈ',myPass:'میرا پاس ورڈ بدلیں',oldPass:'موجودہ پاس ورڈ',
 autoSend:'سب کو خودکار بھیجیں',autoNote:'آپ کا منظور شدہ واٹس ایپ ٹیمپلیٹ استعمال ہوگا۔ صرف رضامند ڈونرز کو جائے گا۔',offline:'اس فون میں محفوظ ہو گیا۔ انٹرنیٹ آتے ہی اپ لوڈ ہوگا۔',pendingUp:'اپ لوڈ کے منتظر',
-waAuto:'شکریہ خودکار بھیج دیا گیا',waFail:'خودکار واٹس ایپ ناکام',resend:'دوبارہ کوشش',waQueued:'شکریہ بھیجا جا رہا ہے…'};
+homeNav:'ہوم',hWelcome:'السلام علیکم',hHeroT:'خلوص سے دیجیے، فرق پیدا کیجیے۔',hHeroP:'ہر عطیہ درج، رسید شدہ اور محفوظ ہوتا ہے تاکہ ڈونرز کو اعتماد رہے۔',hRecord:'عطیہ درج کریں',hTotal:'کل عطیات',hDonors:'کل ڈونرز',hMonth:'اس مہینے کے عطیات',hCentres:'فعال سینٹرز',hMyTotal:'میری کل وصولی',hMyCount:'میرے عطیات',hPendCash:'دفتر کو دینے والی نقد رقم',hQuick:'فوری کام',hRecent:'حالیہ عطیات',hSeeAll:'سب دیکھیں',hNoRecent:'ابھی کوئی عطیہ درج نہیں۔ پہلا درج کریں۔',hIssued:'رسید جاری',hCancelled:'منسوخ',hWaSent:'رسید واٹس ایپ پر',hRead:'ڈونر نے پڑھ لیا',hAdd:'عطیہ شامل کریں',hAddS:'نیا عطیہ درج کریں',hView:'عطیات دیکھیں',hViewS:'تلاش اور فلٹر',hDon:'ڈونرز کا انتظام',hDonS:'سب دینے والے',hRec:'رسیدیں',hRecS:'پرنٹ کے لیے عطیہ کھولیں',hCen:'سینٹرز کا انتظام',hCenS:'نمائندے اور سینٹرز',hRep:'رپورٹس',hRepS:'قسم اور ادائیگی کے لحاظ سے',hInspT:'صدقہ بڑھتا ہے',hInspRef:'قرآن، سورۃ البقرہ 2:261',hInspP:'آیت میں اللہ کی راہ میں خرچ کرنے کو ایسے دانے سے تشبیہ دی گئی ہے جس سے سات بالیاں اگیں اور ہر بالی میں سو دانے ہوں۔',hFoot:'آپ کی خدمت کا شکریہ، جزاکم اللہ خیراً۔',waAuto:'شکریہ خودکار بھیج دیا گیا',waFail:'خودکار واٹس ایپ ناکام',resend:'دوبارہ کوشش',waQueued:'شکریہ بھیجا جا رہا ہے…'};
 const TYPE_UR = {Zakat:'زکوٰۃ',Sadaqah:'صدقہ',Nafl:'نفل',Fitrah:'فطرہ',Fidya:'فدیہ',General:'عام عطیہ'};
 let lang = 'en'; try { lang = localStorage.getItem('lang') || 'en'; } catch (e) {}
 const t = k => (lang === 'ur' && UR[k]) || EN[k] || k;
@@ -91,7 +91,7 @@ async function flushQueue() {
 window.addEventListener('online', flushQueue);
 
 /* ================= state ================= */
-const S = { me: null, settings: {}, needsSetup: false, whatsappApi: false, types: [], modes: [], view: 'new', range: 'month' };
+const S = { me: null, settings: {}, needsSetup: false, whatsappApi: false, types: [], modes: [], view: 'home', range: 'month' };
 let draft = {}, q = '', qType = '', bf = { city: '', type: '', optIn: true, msg: '' }, sent = new Set();
 
 async function boot() {
@@ -110,7 +110,7 @@ function render() {
   const app = $('#app'); app.replaceChildren();
   if (S.needsSetup) return app.append(setupView());
   if (!S.me) return app.append(loginView());
-  const nav = navItems(); if (!nav.some(n => n[0] === S.view)) S.view = 'new';
+  const nav = navItems(); if (!nav.some(n => n[0] === S.view)) S.view = 'home';
   const main = h('main', {});
   const pend = getQ().length;
   app.append(
@@ -119,10 +119,10 @@ function render() {
     main,
     h('nav', { class: 'bar' }, nav.map(([k, ic, lab]) => h('button', { class: S.view === k ? 'on' : '', onclick: () => { S.view = k; q = ''; qType = ''; render(); window.scrollTo(0, 0); } }, h('span', { class: 'i' }, ic), lab))));
   main.append(h('p', { class: 'mut center' }, t('loading')));
-  const v = ({ new: newView, list: listView, dash: dashView, team: teamView, donors: donorsView, msg: msgView, set: setView })[S.view];
+  const v = ({ home: homeView, new: newView, list: listView, dash: dashView, team: teamView, donors: donorsView, msg: msgView, set: setView })[S.view];
   Promise.resolve(v()).then(node => { main.replaceChildren(node); }).catch(e => { main.replaceChildren(h('div', { class: 'err' }, e.message)); });
 }
-function navItems() { return isAdmin() ? [['new', '➕', t('newDon')], ['list', '🧾', t('donations')], ['dash', '📊', t('dash')], ['team', '👥', t('team')], ['donors', '🤝', t('donors')], ['msg', '💬', t('msg')], ['set', '⚙️', t('more')]] : [['new', '➕', t('newDon')], ['list', '🧾', t('donations')], ['dash', '📊', t('mine')]]; }
+function navItems() { return isAdmin() ? [['home', '🏠', t('homeNav')], ['new', '➕', t('newDon')], ['list', '🧾', t('donations')], ['dash', '📊', t('dash')], ['team', '👥', t('team')], ['donors', '🤝', t('donors')], ['msg', '💬', t('msg')], ['set', '⚙️', t('more')]] : [['home', '🏠', t('homeNav')], ['new', '➕', t('newDon')], ['list', '🧾', t('donations')], ['dash', '📊', t('mine')]]; }
 
 /* ================= login / setup ================= */
 function loginView() {
@@ -143,6 +143,47 @@ function setupView() {
 /* ================= modal ================= */
 function modal(content) { $('#modal').replaceChildren(h('div', { class: 'overlay', onclick: e => { if (e.target.classList.contains('overlay')) closeModal(); } }, h('div', { class: 'sheet' }, content))); }
 function closeModal() { $('#modal').replaceChildren(); }
+
+/* ================= home ================= */
+const go = v => { S.view = v; q = ''; qType = ''; render(); window.scrollTo(0, 0); };
+// Uses only existing endpoints: /api/stats, /api/donations, and (admin only) /api/donors and /api/users.
+async function homeView() {
+  const admin = isAdmin();
+  const [all, month, recent, donors, users] = await Promise.all([
+    api('GET', '/api/stats?range=all'), api('GET', '/api/stats?range=month'), api('GET', '/api/donations'),
+    admin ? api('GET', '/api/donors') : null, admin ? api('GET', '/api/users') : null]);
+  const centres = users ? new Set(users.filter(u => u.role === 'rep' && u.active).map(u => u.centre)).size : 0;
+  const pendCash = (all.cashTable || []).reduce((a, r) => a + Math.max(0, r.pending), 0);
+  const hour = new Date().getHours();
+  const stat = (ic, label, val, tone) => h('div', { class: 'hstat ' + (tone || '') }, h('span', { class: 'hi', 'aria-hidden': 'true' }, ic), h('b', {}, val), h('small', {}, label));
+  const stats = admin
+    ? [stat('💚', t('hTotal'), fmt(all.total)), stat('🤝', t('hDonors'), donors.length, 'gold'), stat('🌙', t('hMonth'), fmt(month.total)), stat('🏛️', t('hCentres'), centres, 'gold')]
+    : [stat('💚', t('hMyTotal'), fmt(all.total)), stat('🧾', t('hMyCount'), all.count, 'gold'), stat('🌙', t('hMonth'), fmt(month.total)), stat('💵', t('hPendCash'), fmt(pendCash), 'gold')];
+  const act = (ic, a, b, view) => h('button', { class: 'act', onclick: () => go(view) }, h('span', { class: 'ai', 'aria-hidden': 'true' }, ic), h('b', {}, a), h('small', {}, b));
+  const actions = [act('➕', t('hAdd'), t('hAddS'), 'new'), act('🧾', t('hView'), t('hViewS'), 'list')]
+    .concat(admin ? [act('🤝', t('hDon'), t('hDonS'), 'donors')] : [])
+    .concat([act('🖨️', t('hRec'), t('hRecS'), 'list')])
+    .concat(admin ? [act('🏛️', t('hCen'), t('hCenS'), 'team')] : [])
+    .concat([act('📊', t('hRep'), t('hRepS'), 'dash')]);
+  const status = d => d.status === 'cancelled' ? h('span', { class: 'tag x' }, t('hCancelled'))
+    : h('span', { class: 'tag' }, d.waStatus === 'read' ? '✔✔ ' + t('hRead') : ['sent', 'delivered'].includes(d.waStatus) ? '✔ ' + t('hWaSent') : t('hIssued'));
+  const rows = recent.slice(0, 5).map(d => h('div', { class: 'item', onclick: () => showReceipt(d) },
+    h('div', { class: 'm' }, h('b', {}, d.name), h('small', {}, fdate(d.createdAt) + ' · ' + (d.centre || d.repName || ''))),
+    h('div', { class: 'a' }, fmt(d.amount), h('div', {}, status(d)))));
+  return h('div', { class: 'home' },
+    h('section', { class: 'hero' },
+      h('div', { class: 'hello' }, h('span', { class: 'moon', 'aria-hidden': 'true' }), h('div', {}, h('small', {}, t('hWelcome')), h('b', {}, S.me.name)), h('span', { class: 'avatar', 'aria-hidden': 'true' }, (S.me.name || '?').trim().charAt(0).toUpperCase())),
+      h('h1', {}, t('hHeroT')), h('p', {}, t('hHeroP')),
+      h('button', { class: 'cta', onclick: () => go('new') }, '➕ ' + t('hRecord'))),
+    h('div', { class: 'hstats' }, stats),
+    h('h2', { class: 'hh' }, t('hQuick')), h('div', { class: 'acts' }, actions),
+    h('div', { class: 'hhead' }, h('h2', { class: 'hh' }, t('hRecent')), recent.length ? h('button', { class: 'link', onclick: () => go('list') }, t('hSeeAll')) : null),
+    h('div', { class: 'card' }, rows.length ? rows : h('p', { class: 'mut center' }, t('hNoRecent'))),
+    h('section', { class: 'insp' }, h('span', { class: 'moon gold', 'aria-hidden': 'true' }), h('h3', {}, t('hInspT')),
+      h('p', { class: 'ayah', lang: 'ar', dir: 'rtl' }, 'مَثَلُ الَّذِينَ يُنفِقُونَ أَمْوَالَهُمْ فِي سَبِيلِ اللَّهِ كَمَثَلِ حَبَّةٍ أَنبَتَتْ سَبْعَ سَنَابِلَ'),
+      h('p', {}, t('hInspP')), h('small', {}, t('hInspRef'))),
+    h('p', { class: 'mut center sm' }, t('hFoot')));
+}
 
 /* ================= new donation ================= */
 function chips(label, opts, key, labelFn) {
