@@ -6,7 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/smoke.js && node test/whatsapp.js && node test/consent.js && node test/queue.js",
+    "test": "node test/smoke.js && node test/whatsapp.js && node test/consent.js && node test/queue.js && node test/team.js",
     "backup": "node scripts/backup.js"
   },
   "engines": {
@@ -20,6 +20,7 @@
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
     "helmet": "^9.0.0",
-    "jsonwebtoken": "^9.0.3"
+    "jsonwebtoken": "^9.0.3",
+    "nodemailer": "^11.2.0"
   }
 }

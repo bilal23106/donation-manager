@@ -14,6 +14,11 @@ tpl:'WhatsApp thank-you text',save:'Save',saved:'Saved',cancelled:'CANCELLED',by
 mine:'My collection',cashNote:'Cash collected means entries paid in cash. Record each time a representative hands cash to the office.',exportT:'Download to Excel',myPass:'Change my password',oldPass:'Current password',
 autoSend:'Send automatically to all',autoNote:'Uses your approved WhatsApp template. Only donors who agreed will receive it.',offline:'Saved on this phone. It will upload when you are online.',pendingUp:'waiting to upload',
 waAuto:'Receipt and thank-you sent to the donor on WhatsApp',waDelivered:'Delivered to the donor’s WhatsApp',waRead:'Donor has read it',waTest:'Send a test message',waTestHint:'Mobile number to test with',waWebhook:'Delivery tracking (optional)',waFail:'Automatic WhatsApp failed',resend:'Try again',waQueued:'Sending thank-you…',
+homeTag:'Donation receipts and thank-you messages',homeWhat:'What you can do',feat1:'Record a donation and print a receipt',feat2:'Send the donor a thank-you on WhatsApp',feat3:'See totals and export to Excel',navHome:'Home',profile:'Profile',profileHint:'Sign in as:',adminEntry:'Admin',adminEntryHint:'Team, totals, exports and settings',collectorEntry:'Collector',collectorEntryHint:'Record donations and receipts',
+adminSignIn:'Admin sign-in',collectorSignIn:'Collector sign-in',loginIdAdmin:'Login ID',back:'Back',installApp:'Install app',iosInstall:'On iPhone: tap Share, then “Add to Home Screen”.',
+email:'Email address',emailNote:'A password is created automatically and emailed to this address. The representative chooses their own password at first sign-in.',loginHint:'Email or login ID',
+tempPass:'Temporary password',mustTitle:'Choose your password',mustInfo:'Your admin gave you a temporary password. Choose a new one to continue.',
+passEmailed:'Password emailed.',oneTime:'Email is not set up, so give this one-time password to the representative now. It will not be shown again.',resetConfirm:'Create a new password and email it? The current password stops working at once.',
 rejected:'need review',rejTitle:'Entries the server did not accept',rejHint:'These could not be saved, usually because a field was invalid. Re-enter them if they are real donations, or discard them.',discard:'Discard',
 optOutNote:'This donor asked not to receive WhatsApp messages. Tick the box only if they have agreed again.',recordConsent:'Record consent'};
 const UR = {repCol:'نمائندہ',signIn:'لاگ ان',loginId:'لاگ ان آئی ڈی',password:'پاس ورڈ',signOut:'باہر نکلیں',newDon:'نیا عطیہ',donations:'عطیات',dash:'ڈیش بورڈ',team:'ٹیم',donors:'ڈونرز',msg:'پیغام',more:'مزید',
@@ -84,7 +89,7 @@ const Q = DonationQueue.createQueue({
 });
 let flushing = false;
 async function flushQueue() {
-  if (flushing || !S.me) return; flushing = true;
+  if (flushing || !S.me || S.me.mustChange) return; flushing = true;
   let res;
   try { res = await Q.flush(S.me.id, p => api('POST', '/api/donations', p)); }
   finally { flushing = false; }
@@ -114,7 +119,8 @@ function render() {
   document.documentElement.dir = lang === 'ur' ? 'rtl' : 'ltr'; document.documentElement.lang = lang === 'ur' ? 'ur' : 'en';
   const app = $('#app'); app.replaceChildren();
   if (S.needsSetup) return app.append(setupView());
-  if (!S.me) return app.append(loginView());
+  if (!S.me) return app.append(...guestView());
+  if (S.me.mustChange) return app.append(mustChangeView());
   const nav = navItems(); if (!nav.some(n => n[0] === S.view)) S.view = 'new';
   const main = h('main', {});
   const pend = Q.count(S.me.id), rej = Q.rejected(S.me.id).length;
@@ -122,7 +128,7 @@ function render() {
     h('header', { class: 'top' }, h('div', { class: 't' }, h('b', {}, S.settings.orgName), h('small', {}, S.me.name + ' · ' + S.me.centre + (isAdmin() ? ' · Admin' : ''),
       pend ? h('span', { class: 'pill' }, pend + ' ' + t('pendingUp')) : null,
       rej ? h('span', { class: 'pill warn', onclick: showRejected }, rej + ' ' + t('rejected')) : null)),
-      h('button', { onclick: setLang }, t('language')), h('button', { onclick: async () => { await api('POST', '/api/logout').catch(() => {}); S.me = null; draft = {}; render(); } }, t('signOut'))),
+      h('button', { onclick: setLang }, t('language')), h('button', { onclick: async () => { await api('POST', '/api/logout').catch(() => {}); S.me = null; entry = null; guestTab = 'home'; draft = {}; render(); } }, t('signOut'))),
     main,
     h('nav', { class: 'bar' }, nav.map(([k, ic, lab]) => h('button', { class: S.view === k ? 'on' : '', onclick: () => { S.view = k; q = ''; qType = ''; render(); window.scrollTo(0, 0); } }, h('span', { class: 'i' }, ic), lab))));
   main.append(h('p', { class: 'mut center' }, t('loading')));
@@ -132,12 +138,41 @@ function render() {
 function navItems() { return isAdmin() ? [['new', '➕', t('newDon')], ['list', '🧾', t('donations')], ['dash', '📊', t('dash')], ['team', '👥', t('team')], ['donors', '🤝', t('donors')], ['msg', '💬', t('msg')], ['set', '⚙️', t('more')]] : [['new', '➕', t('newDon')], ['list', '🧾', t('donations')], ['dash', '📊', t('mine')]]; }
 
 /* ================= login / setup ================= */
+// Home screen (PWA start page): the user picks Admin or Collector, then signs in.
+let entry = null;            // 'admin' | 'rep' once a home-screen choice is made; null = home screen
+let installPrompt = null;    // the browser's "install app" offer, when it makes one
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; if (!S.me) render(); });
+window.addEventListener('appinstalled', () => { installPrompt = null; if (!S.me) render(); });
+
+// Signed-out app: a mobile-style shell with a bottom tab bar. Home explains the app; Profile offers Admin and Collector sign-in.
+let guestTab = 'home';       // 'home' | 'profile'
+function guestView() {
+  const install = installPrompt && h('button', { class: 'btn alt', onclick: () => { installPrompt.prompt(); installPrompt = null; render(); } }, '📲 ' + t('installApp'));
+  const iosHint = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone && h('p', { class: 'note' }, t('iosInstall'));
+  const homeTab = () => h('div', {}, h('div', { class: 'card center' }, h('div', { class: 'logo' }, '🤲'), h('h2', { style: 'margin:4px 0' }, S.settings.orgName || 'Donation Manager'), h('p', { class: 'mut', style: 'margin:0' }, t('homeTag'))),
+    h('h3', {}, t('homeWhat')),
+    h('div', { class: 'card' }, h('div', { class: 'item', style: 'cursor:default' }, h('span', { class: 'ri' }, '🧾'), h('div', { class: 'm' }, h('b', {}, t('feat1')))),
+      h('div', { class: 'item', style: 'cursor:default' }, h('span', { class: 'ri' }, '💬'), h('div', { class: 'm' }, h('b', {}, t('feat2')))),
+      h('div', { class: 'item', style: 'cursor:default' }, h('span', { class: 'ri' }, '📊'), h('div', { class: 'm' }, h('b', {}, t('feat3'))))),
+    install, iosHint);
+  const profileTab = () => entry ? loginView() : h('div', {}, h('h2', {}, t('profile')), h('p', { class: 'mut' }, t('profileHint')),
+    h('button', { class: 'role-card', onclick: () => { entry = 'admin'; render(); } }, h('span', { class: 'ri' }, '🛡️'), h('span', {}, h('b', {}, t('adminEntry')), h('small', {}, t('adminEntryHint')))),
+    h('button', { class: 'role-card', onclick: () => { entry = 'rep'; render(); } }, h('span', { class: 'ri' }, '🧾'), h('span', {}, h('b', {}, t('collectorEntry')), h('small', {}, t('collectorEntryHint')))));
+  const tabs = [['home', '🏠', t('navHome')], ['profile', '👤', t('profile')]];
+  return [
+    h('header', { class: 'top' }, h('div', { class: 't' }, h('b', {}, S.settings.orgName || 'Donation Manager')), h('button', { onclick: setLang }, t('language'))),
+    h('main', {}, guestTab === 'profile' ? profileTab() : homeTab()),
+    h('nav', { class: 'bar' }, tabs.map(([k, ic, lab]) => h('button', { class: guestTab === k ? 'on' : '', onclick: () => { guestTab = k; entry = null; render(); window.scrollTo(0, 0); } }, h('span', { class: 'i' }, ic), lab)))
+  ];
+}
 function loginView() {
-  const id = h('input', { autocomplete: 'username', autocapitalize: 'none', placeholder: t('loginId') }), pw = h('input', { type: 'password', autocomplete: 'current-password', placeholder: t('password') }), msg = h('div');
-  const go = async () => { msg.replaceChildren(); try { await api('POST', '/api/login', { loginId: id.value, password: pw.value }); await boot(); } catch (e) { msg.append(h('div', { class: 'err' }, e.message)); } };
+  const admin = entry === 'admin';
+  const id = h('input', { autocomplete: 'username', autocapitalize: 'none', type: admin ? 'text' : 'email', placeholder: admin ? t('loginIdAdmin') : t('email') }), pw = h('input', { type: 'password', autocomplete: 'current-password', placeholder: t('password') }), msg = h('div');
+  const go = async () => { msg.replaceChildren(); try { await api('POST', '/api/login', { loginId: id.value, password: pw.value, role: entry }); await boot(); } catch (e) { msg.append(h('div', { class: 'err' }, e.message)); } };
   pw.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-  return h('div', { class: 'login' }, h('div', { class: 'logo' }, '🤲'), h('h2', { class: 'center' }, S.settings.orgName || 'Donation Manager'),
-    h('div', { class: 'card' }, h('label', {}, t('loginId')), id, h('label', {}, t('password')), pw, msg, h('button', { class: 'btn', onclick: go }, t('signIn'))),
+  return h('div', { class: 'login' }, h('button', { class: 'btn sm ghost', onclick: () => { entry = null; render(); } }, '← ' + t('back')), h('div', { class: 'logo' }, '🤲'),
+    h('h2', { class: 'center' }, admin ? t('adminSignIn') : t('collectorSignIn')),
+    h('div', { class: 'card' }, h('label', {}, admin ? t('loginIdAdmin') : t('email')), id, h('label', {}, t('password')), pw, msg, h('button', { class: 'btn', onclick: go }, t('signIn'))),
     h('div', { class: 'center' }, h('button', { class: 'btn sm ghost', onclick: setLang }, t('language'))));
 }
 function setupView() {
@@ -266,9 +301,9 @@ async function dashView() {
 /* ================= team ================= */
 async function teamView() {
   const users = await api('GET', '/api/users'), stats = await api('GET', '/api/stats?range=all'); const cash = Object.fromEntries(stats.cashTable.map(c => [c.id, c]));
-  const n = h('input', { placeholder: t('name') }), c = h('input', { placeholder: t('centre') }), id = h('input', { autocapitalize: 'none', placeholder: t('loginId') }), pw = h('input', { type: 'password', placeholder: t('setPass') }), msg = h('div');
-  const add = async () => { msg.replaceChildren(); try { await api('POST', '/api/users', { name: n.value, centre: c.value, loginId: id.value, password: pw.value }); toast(t('saved')); render(); } catch (e) { msg.append(h('div', { class: 'err' }, e.message)); } };
-  return h('div', {}, h('h2', {}, t('team')), h('div', { class: 'card' }, h('h3', {}, t('newRep')), h('label', {}, t('name')), n, h('label', {}, t('centre')), c, h('label', {}, t('loginId')), id, h('label', {}, t('password')), pw, msg, h('button', { class: 'btn', onclick: add }, t('create'))),
+  const n = h('input', { placeholder: t('name') }), c = h('input', { placeholder: t('centre') }), id = h('input', { type: 'email', autocapitalize: 'none', autocomplete: 'off', placeholder: t('email') }), msg = h('div');
+  const add = async () => { msg.replaceChildren(); try { const r = await api('POST', '/api/users', { name: n.value, centre: c.value, email: id.value }); showCredentials(n.value, r); render(); } catch (e) { msg.append(h('div', { class: 'err' }, e.message)); } };
+  return h('div', {}, h('h2', {}, t('team')), h('div', { class: 'card' }, h('h3', {}, t('newRep')), h('label', {}, t('name')), n, h('label', {}, t('centre')), c, h('label', {}, t('email')), id, h('p', { class: 'note' }, t('emailNote')), msg, h('button', { class: 'btn', onclick: add }, t('create'))),
     h('div', { class: 'card' }, users.map(u => h('div', { class: 'item', style: 'cursor:default;flex-wrap:wrap' }, h('div', { class: 'm' }, h('b', {}, u.name + (u.role === 'admin' ? ' (Admin)' : '') + (u.active ? '' : ' — disabled')), h('small', {}, u.loginId + ' · ' + u.centre + ' · ' + u.code + ' · ' + t('pending') + ' ' + fmt((cash[u.id] || {}).pending))),
       h('div', { class: 'chips' }, h('button', { class: 'btn sm alt', title: t('handover'), onclick: () => handDlg(u) }, '💵'), h('button', { class: 'btn sm ghost', title: t('reset'), onclick: () => resetDlg(u) }, '🔑'),
         u.id !== S.me.id && h('button', { class: 'btn sm ' + (u.active ? 'red' : 'alt'), onclick: async () => { await api('PATCH', '/api/users/' + u.id, { active: !u.active }); render(); } }, u.active ? t('disable') : t('enable')))))));
@@ -278,9 +313,25 @@ function handDlg(u) {
   modal([h('h2', {}, t('handover')), h('p', {}, u.name), h('label', {}, t('amount')), a, h('label', {}, 'Note'), nt,
     h('button', { class: 'btn', onclick: async () => { try { await api('POST', '/api/handovers', { userId: u.id, amount: +a.value, note: nt.value }); closeModal(); toast(t('saved')); render(); } catch (e) { toast(e.message); } } }, t('save')), h('button', { class: 'btn ghost', onclick: closeModal }, t('close'))]);
 }
-function resetDlg(u) {
-  const p = h('input', { type: 'password', placeholder: t('pass2') });
-  modal([h('h2', {}, t('reset')), h('p', {}, u.name), p, h('button', { class: 'btn', onclick: async () => { try { await api('PATCH', '/api/users/' + u.id, { password: p.value }); closeModal(); toast(t('saved')); } catch (e) { toast(e.message); } } }, t('save')), h('button', { class: 'btn ghost', onclick: closeModal }, t('close'))]);
+async function resetDlg(u) {
+  if (!confirm(t('resetConfirm') + ' (' + u.name + ')')) return;
+  try { const r = await api('PATCH', '/api/users/' + u.id, { resetPassword: true }); showCredentials(u.name, r); render(); }
+  catch (e) { toast(e.message); }
+}
+// After adding or resetting: say it was emailed, or (no email server) show the one-time password once.
+function showCredentials(name, r) {
+  if (r.emailed) { toast(name + ': ' + t('passEmailed')); return; }
+  modal([h('h2', {}, t('tempPass')), h('p', {}, name), h('div', { class: 'big' }, r.tempPassword), h('p', { class: 'note' }, t('oneTime')),
+    h('button', { class: 'btn alt', onclick: () => copy(r.tempPassword) }, t('copyText')), h('button', { class: 'btn ghost', onclick: closeModal }, t('close'))]);
+}
+
+// Shown to a representative who signed in with a temporary password.
+function mustChangeView() {
+  const op = h('input', { type: 'password', autocomplete: 'current-password', placeholder: t('tempPass') }), np = h('input', { type: 'password', autocomplete: 'new-password', placeholder: t('pass2') }), msg = h('div');
+  const save = async () => { msg.replaceChildren(); try { await api('POST', '/api/password', { oldPassword: op.value, newPassword: np.value }); S.me = { ...S.me, mustChange: false }; toast(t('saved')); render(); } catch (e) { msg.append(h('div', { class: 'err' }, e.message)); } };
+  return h('div', { class: 'login' }, h('div', { class: 'logo' }, '🤲'), h('h2', { class: 'center' }, t('mustTitle')), h('p', { class: 'center mut' }, t('mustInfo')),
+    h('div', { class: 'card' }, h('label', {}, t('tempPass')), op, h('label', {}, t('pass2')), np, msg, h('button', { class: 'btn', onclick: save }, t('save')),
+      h('button', { class: 'btn ghost', onclick: async () => { await api('POST', '/api/logout').catch(() => {}); S.me = null; entry = null; guestTab = 'home'; render(); } }, t('signOut'))));
 }
 
 /* ================= donors & message ================= */

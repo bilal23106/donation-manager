@@ -14,6 +14,7 @@ const ExcelJS = require('exceljs');
 
 const { db, getSettings, setSettings, audit, file: dbFile } = require('./lib/db');
 const wa = require('./lib/whatsapp');
+const mailer = require('./lib/mailer');
 
 /* ---------- config ---------- */
 const PORT = process.env.PORT || 3000;
@@ -85,7 +86,15 @@ function sinceFor(range) {
   if (range === 'year') return new Date(n.getFullYear(), 0, 1).getTime();
   return 0;
 }
-function publicUser(u) { return { id: u.id, loginId: u.login_id, name: u.name, centre: u.centre, code: u.code, role: u.role, active: !!u.active }; }
+function publicUser(u) { return { id: u.id, loginId: u.login_id, email: u.email || null, name: u.name, centre: u.centre, code: u.code, role: u.role, active: !!u.active, mustChange: !!u.must_change }; }
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Unique, readable password: letters and digits, always at least one of each. Never shown in logs.
+function genPassword() {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+  let s;
+  do { s = Array.from({ length: 10 }, () => A[crypto.randomInt(A.length)]).join(''); } while (!/[A-Za-z]/.test(s) || !/[0-9]/.test(s));
+  return s;
+}
 function donationOut(d, req, s) {
   const o = {
     id: d.id, receiptNo: d.receipt_no, phone: d.phone, name: d.name, city: d.city, amount: d.amount, type: d.type,
@@ -112,6 +121,8 @@ function auth(req, res, next) {
     const p = jwt.verify(t, SECRET);
     const u = db.prepare('SELECT * FROM users WHERE id = ?').get(p.uid);
     if (!u || !u.active || u.token_ver !== p.tv) return bad(res, 'Please sign in', 401);
+    // A representative who has a temporary password can only change it (or sign out) until they do.
+    if (u.must_change && !['/password', '/logout'].includes(req.path)) return res.status(403).json({ error: 'Choose your own password first', code: 'must-change' });
     req.user = u; next();
   } catch (e) { return bad(res, 'Please sign in', 401); }
 }
@@ -152,10 +163,14 @@ app.post('/api/setup', loginLimiter, (req, res) => {
 });
 
 app.post('/api/login', loginLimiter, (req, res) => {
-  const u = db.prepare('SELECT * FROM users WHERE login_id = ?').get(str(req.body.loginId, 40).toLowerCase());
+  const who = str(req.body.loginId, 120).toLowerCase();   // representatives sign in with their email, admin with login ID
+  const u = db.prepare('SELECT * FROM users WHERE login_id = ? OR email = ?').get(who, who);
   const ok = u && bcrypt.compareSync(String(req.body.password || ''), u.pass_hash);
   if (!ok) return bad(res, 'Wrong ID or password', 401);
   if (!u.active) return bad(res, 'This account is disabled. Contact the admin.', 403);
+  // The home screen has separate Admin and Collector entries. Checked only after the password is right.
+  const entry = req.body.role;
+  if (entry && entry !== u.role) return bad(res, u.role === 'admin' ? 'This is an admin account. Use Admin sign-in.' : 'This is a collector account. Use Collector sign-in.', 403);
   audit(u.login_id, 'login'); issue(res, u, req); res.json({ ok: true });
 });
 app.post('/api/logout', (req, res) => { res.clearCookie('sid', { path: '/' }); res.json({ ok: true }); });
@@ -213,8 +228,8 @@ app.use('/api', (req, res, next) => (['/health', '/state', '/setup', '/login', '
 app.post('/api/password', (req, res) => {
   const pw = String(req.body.newPassword || '');
   if (!bcrypt.compareSync(String(req.body.oldPassword || ''), req.user.pass_hash)) return bad(res, 'Current password is wrong');
-  if (pw.length < 6) return bad(res, 'New password needs 6+ characters');
-  db.prepare('UPDATE users SET pass_hash=?, token_ver=token_ver+1 WHERE id=?').run(bcrypt.hashSync(pw, 11), req.user.id);
+  if (pw.length < 8) return bad(res, 'New password needs 8+ characters');
+  db.prepare('UPDATE users SET pass_hash=?, must_change=0, token_ver=token_ver+1 WHERE id=?').run(bcrypt.hashSync(pw, 11), req.user.id);
   const u = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id); issue(res, u, req);
   audit(req.user.login_id, 'password-change'); res.json({ ok: true });
 });
@@ -305,28 +320,43 @@ app.get('/api/stats', (req, res) => {
 
 /* ----- team ----- */
 app.get('/api/users', adminOnly, (req, res) => res.json(db.prepare('SELECT * FROM users ORDER BY name').all().map(publicUser)));
-app.post('/api/users', adminOnly, (req, res) => {
-  const name = str(req.body.name, 80), centre = str(req.body.centre, 60), pw = String(req.body.password || '');
-  const loginId = str(req.body.loginId, 40).toLowerCase().replace(/[^a-z0-9_.-]/g, '');
-  if (!name || !centre || !loginId || pw.length < 6) return bad(res, 'Fill all fields. Password needs 6+ characters.');
-  if (db.prepare('SELECT 1 FROM users WHERE login_id=?').get(loginId)) return bad(res, 'That Login ID is taken');
+// Sends the generated password by email. If email is not set up, the password is returned once so the admin can hand it over.
+async function issuePassword(req, to, name, loginId) {
+  const pw = genPassword();
+  if (!mailer.configured()) return { pw, emailed: false };
+  try { await mailer.sendPassword({ to, name, org: getSettings().orgName, loginId, password: pw, url: baseUrl(req) }); return { pw, emailed: true }; }
+  catch (e) { console.error('mail', e.message); return null; }
+}
+// Admin adds a representative by email. Their login ID is their email. They must choose their own password at first sign-in.
+app.post('/api/users', adminOnly, async (req, res) => {
+  const name = str(req.body.name, 80), centre = str(req.body.centre, 60), email = str(req.body.email, 120).toLowerCase();
+  if (!name || !centre || !EMAIL_RE.test(email)) return bad(res, 'Enter name, centre and a valid email address');
+  if (db.prepare('SELECT 1 FROM users WHERE login_id=? OR email=?').get(email, email)) return bad(res, 'That email already has an account');
+  const issued = await issuePassword(req, email, name, email);
+  if (!issued) return bad(res, 'The password email could not be sent. Check the email settings and try again. Nobody was added.', 502);
   const n = db.prepare('SELECT COUNT(*) c FROM users').get().c;
   let code = (centre.replace(/[^A-Za-z]/g, '').slice(0, 2) || 'XX').toUpperCase() + String(n + 1).padStart(2, '0');
   while (db.prepare('SELECT 1 FROM users WHERE code=?').get(code)) code = code.slice(0, 2) + String(Math.floor(Math.random() * 900) + 100);
-  db.prepare('INSERT INTO users(login_id,name,centre,code,role,pass_hash,created_at) VALUES(?,?,?,?,?,?,?)').run(loginId, name, centre, code, 'rep', bcrypt.hashSync(pw, 11), Date.now());
-  audit(req.user.login_id, 'user-add', loginId); res.json({ ok: true });
+  db.prepare('INSERT INTO users(login_id,email,name,centre,code,role,pass_hash,must_change,created_at) VALUES(?,?,?,?,?,?,?,1,?)')
+    .run(email, email, name, centre, code, 'rep', bcrypt.hashSync(issued.pw, 11), Date.now());
+  audit(req.user.login_id, 'user-add', email);
+  res.json({ ok: true, emailed: issued.emailed, tempPassword: issued.emailed ? undefined : issued.pw });
 });
-app.patch('/api/users/:id', adminOnly, (req, res) => {
+app.patch('/api/users/:id', adminOnly, async (req, res) => {
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(+req.params.id); if (!u) return bad(res, 'Not found', 404);
   if ('active' in req.body) {
     if (u.id === req.user.id) return bad(res, 'You cannot disable yourself');
     db.prepare('UPDATE users SET active=?, token_ver=token_ver+1 WHERE id=?').run(req.body.active ? 1 : 0, u.id);
     audit(req.user.login_id, req.body.active ? 'user-enable' : 'user-disable', u.login_id);
   }
-  if (req.body.password) {
-    if (String(req.body.password).length < 6) return bad(res, 'Password needs 6+ characters');
-    db.prepare('UPDATE users SET pass_hash=?, token_ver=token_ver+1 WHERE id=?').run(bcrypt.hashSync(String(req.body.password), 11), u.id);
+  if (req.body.resetPassword) {
+    if (u.id === req.user.id) return bad(res, 'To change your own password, use Settings > Change my password');
+    // Email first: if it fails, the old password keeps working and nothing changes.
+    const issued = await issuePassword(req, u.email || u.login_id, u.name, u.login_id);
+    if (!issued) return bad(res, 'The password email could not be sent. The password was not changed.', 502);
+    db.prepare('UPDATE users SET pass_hash=?, must_change=1, token_ver=token_ver+1 WHERE id=?').run(bcrypt.hashSync(issued.pw, 11), u.id);
     audit(req.user.login_id, 'user-password-reset', u.login_id);
+    return res.json({ ok: true, emailed: issued.emailed, tempPassword: issued.emailed ? undefined : issued.pw });
   }
   res.json({ ok: true });
 });

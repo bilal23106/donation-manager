@@ -29,8 +29,9 @@ fake.listen(0, async () => {
   try {
     console.log('Opt-out is respected');
     await admin('POST', '/api/setup', { name: 'Admin', loginId: 'admin', password: 'longenough1' });
-    await admin('POST', '/api/users', { name: 'Ali', centre: 'Aligarh', loginId: 'ali', password: 'ali12345' });
-    await rep('POST', '/api/login', { loginId: 'ali', password: 'ali12345' });
+    const added = await admin('POST', '/api/users', { name: 'Ali', centre: 'Aligarh', email: 'ali@example.org' });
+    await rep('POST', '/api/login', { loginId: 'ali@example.org', password: added.body.tempPassword });
+    await rep('POST', '/api/password', { oldPassword: added.body.tempPassword, newPassword: 'ali-own-pass1' });
     const donor = () => admin('GET', '/api/donors').then(r => r.body.find(d => d.phone === '91' + PHONE));
     const give = optIn => rep('POST', '/api/donations', { name: 'Imran', phone: PHONE, city: 'Aligarh', amount: 500, type: 'Sadaqah', mode: 'Cash', optIn });
 

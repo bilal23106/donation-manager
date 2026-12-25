@@ -2,6 +2,8 @@
   "name": "NGO Donation Manager",
   "short_name": "Donations",
   "description": "Record donations, issue receipts and thank donors on WhatsApp",
+  "id": "/",
+  "lang": "en",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

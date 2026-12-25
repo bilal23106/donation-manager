@@ -33,12 +33,16 @@ function client() {
   r = await anon('GET', '/api/donations'); ok(r.status === 401, 'API needs sign-in');
 
   console.log('Team');
-  r = await admin('POST', '/api/users', { name: 'Ali Khan', centre: 'Aligarh', loginId: 'ali', password: 'ali12345' }); ok(r.status === 200, 'admin adds representative 1');
-  r = await admin('POST', '/api/users', { name: 'Zaid', centre: 'Delhi', loginId: 'zaid', password: 'zaid1234' }); ok(r.status === 200, 'admin adds representative 2');
-  r = await admin('POST', '/api/users', { name: 'Dup', centre: 'X', loginId: 'ali', password: 'abcdef' }); ok(r.status === 400, 'duplicate login ID rejected');
-  r = await rep('POST', '/api/login', { loginId: 'ali', password: 'wrong' }); ok(r.status === 401, 'wrong password rejected');
-  r = await rep('POST', '/api/login', { loginId: 'ali', password: 'ali12345' }); ok(r.status === 200, 'representative signs in');
-  r = await rep2('POST', '/api/login', { loginId: 'zaid', password: 'zaid1234' }); ok(r.status === 200, 'representative 2 signs in');
+  r = await admin('POST', '/api/users', { name: 'Ali Khan', centre: 'Aligarh', email: 'ali@example.org' }); ok(r.status === 200 && r.body.tempPassword, 'admin adds representative 1 (no mail server here, so the one-time password comes back)');
+  const aliPw = r.body.tempPassword;
+  r = await admin('POST', '/api/users', { name: 'Zaid', centre: 'Delhi', email: 'zaid@example.org' }); ok(r.status === 200, 'admin adds representative 2');
+  const zaidPw = r.body.tempPassword;
+  r = await admin('POST', '/api/users', { name: 'Dup', centre: 'X', email: 'ali@example.org' }); ok(r.status === 400, 'duplicate email rejected');
+  r = await rep('POST', '/api/login', { loginId: 'ali@example.org', password: 'wrong' }); ok(r.status === 401, 'wrong password rejected');
+  r = await rep('POST', '/api/login', { loginId: 'ali@example.org', password: aliPw }); ok(r.status === 200, 'representative signs in with the one-time password');
+  r = await rep2('POST', '/api/login', { loginId: 'zaid@example.org', password: zaidPw }); ok(r.status === 200, 'representative 2 signs in');
+  r = await rep('POST', '/api/password', { oldPassword: aliPw, newPassword: 'ali-own-pass1' }); ok(r.status === 200, 'representative 1 chooses own password');
+  r = await rep2('POST', '/api/password', { oldPassword: zaidPw, newPassword: 'zaid-own-pass1' }); ok(r.status === 200, 'representative 2 chooses own password');
   r = await rep('GET', '/api/users'); ok(r.status === 403, 'representative cannot list team');
   r = await rep('GET', '/api/export/donations'); ok(r.status === 403, 'representative cannot export');
 
@@ -76,7 +80,7 @@ function client() {
   r = await rep('POST', `/api/donations/${first.id}/cancel`, { reason: 'typo' }); ok(r.status === 403, 'representative cannot cancel');
   r = await admin('POST', `/api/donations/${first.id}/cancel`, { reason: 'Entered twice' }); ok(r.status === 200, 'admin cancels with a reason');
   r = await admin('GET', '/api/stats?range=all'); ok(r.body.total === expected - 5000, 'cancelled entry leaves totals');
-  const ali = (await admin('GET', '/api/users')).body.find(u => u.loginId === 'ali');
+  const ali = (await admin('GET', '/api/users')).body.find(u => u.loginId === 'ali@example.org');
   r = await admin('POST', '/api/handovers', { userId: ali.id, amount: 1000 }); ok(r.status === 200, 'cash handover recorded');
   r = await admin('GET', '/api/stats?range=all'); const row = r.body.cashTable.find(c => c.id === ali.id); ok(row.collected === 2500 && row.handed === 1000 && row.pending === 1500, 'cash pending calculated (2500 - 1000)');
 
@@ -90,8 +94,10 @@ function client() {
   console.log('Account control');
   r = await admin('PATCH', `/api/users/${ali.id}`, { active: false }); ok(r.status === 200, 'admin disables representative');
   r = await rep('GET', '/api/donations'); ok(r.status === 401, 'disabled representative is signed out immediately');
-  r = await admin('PATCH', `/api/users/${ali.id}`, { active: true, password: 'newpass99' }); r = await rep('POST', '/api/login', { loginId: 'ali', password: 'newpass99' }); ok(r.status === 200, 'password reset works');
-  r = await rep('POST', '/api/password', { oldPassword: 'newpass99', newPassword: 'mine5678' }); ok(r.status === 200, 'user changes own password');
+  r = await admin('PATCH', `/api/users/${ali.id}`, { active: true }); ok(r.status === 200, 'admin re-enables representative');
+  r = await admin('PATCH', `/api/users/${ali.id}`, { resetPassword: true }); const resetPw = r.body.tempPassword; ok(r.status === 200 && !!resetPw, 'admin resets the password');
+  r = await rep('POST', '/api/login', { loginId: 'ali@example.org', password: resetPw }); ok(r.status === 200, 'representative signs in with the reset password');
+  r = await rep('POST', '/api/password', { oldPassword: resetPw, newPassword: 'mine5678' }); ok(r.status === 200, 'user changes own password');
 
   server.close();
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* Windows keeps the SQLite file locked until exit */ }

@@ -49,7 +49,11 @@ Push this folder to a private GitHub repository, create a new "Blueprint" on Ren
 The persistent disk needs a paid plan. Set `BASE_URL` to the address Render gives you.
 
 ### First login
-Open the address, create the admin account (password 8+ characters), then Team > add each representative.
+Open the address, create the admin account (password 8+ characters), then Team > add each representative with their **email address**.
+The app creates a unique password and emails it to them. They sign in with their email and must choose their own password the first time.
+Admin can send a new password from Team (the key button); the old one stops working at once.
+
+To send these emails, set the `SMTP_*` settings in `.env` (see `.env.example`). Without them the app shows the one-time password on screen once, and the admin hands it over in person.
 Tell each representative to open the address in Chrome (Android) or Safari (iPhone) and choose "Add to Home Screen".
 
 ## 3. Automatic WhatsApp thank-you (optional)
@@ -106,5 +110,6 @@ Online payments (by design: the app only records how the donor paid, it never ha
     lib/db.js            database tables
     lib/whatsapp.js      WhatsApp Cloud API
     public/              the phone/web app (app.js, style.css, service worker, icons)
-    test/smoke.js        48 automatic checks
+    lib/mailer.js        emails representatives their password (SMTP)
+    test/smoke.js        automatic API checks (also: whatsapp, consent, queue, team)
     scripts/backup.js    database backup
